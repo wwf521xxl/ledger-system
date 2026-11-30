@@ -123,8 +123,20 @@ public class ImportService {
         }
 
         // 默认追加；只有明确选择“覆盖整月”才删除旧批次。
+        //
+        // 覆盖是破坏性操作，因此只允许覆盖“同一上传人”的旧批次。
+        // 原因：overwrite 是请求参数，员工只要能构造 overwriteConfirmed=true，
+        // 过去就能删掉别人已入库的整月流水（越权写 + 数据丢失）。
+        // 他人批次不删除、不标记，退回追加语义；重复行由 (store_id, flow_hash) 兜住。
         if (overwrite && !oldApproved.isEmpty()) {
             for (UploadBatch old : oldApproved) {
+                boolean sameUploader = old.getUploader() != null
+                        && batch.getUploader() != null
+                        && old.getUploader().getId().equals(batch.getUploader().getId());
+                if (!sameUploader) {
+                    errors.add("批次 #" + old.getId() + " 由他人上传，未覆盖（只能覆盖本人批次）");
+                    continue;
+                }
                 jdbc.update("DELETE FROM flows WHERE batch_id = ?", old.getId());
                 old.setStatus(BatchStatus.REPLACED);
                 batches.save(old);

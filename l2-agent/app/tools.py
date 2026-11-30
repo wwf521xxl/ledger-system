@@ -36,10 +36,6 @@ def _period_days(conn, period):
         row = None
     if row:
         return int(days)
-    # Keep the old behavior for a period that exists in periods but has no flow.
-    row = conn.execute("SELECT days FROM periods WHERE code=?", (period,)).fetchone()
-    if row:
-        return int(row["days"])
     raise ToolError("没有这个周期的数据：" + period)
 
 

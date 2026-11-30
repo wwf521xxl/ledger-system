@@ -1,4 +1,4 @@
-﻿# ledger-java
+# ledger-java
 
 多用户账务系统：员工上传任意店铺，管理员审核，Java 解析 CSV/XLSX/ZIP，入库后统计。
 
@@ -55,7 +55,7 @@
 旧 Python 入口保留为：
 
 ```
-启动Python旧版.bat
+启动Python旧版.bat.disabled
 ```
 
 注意：Python 8788 不会同步 Java 新数据，只作为旧版备份。
@@ -89,7 +89,7 @@
 
 ```powershell
 cd "D:\电商订单的助手统计\ledger-java"
-$env:DB_PASSWORD="CHANGE_ME_db_password"
+$env:DB_PASSWORD="CHANGE_ME_DB_PASSWORD"
 java -jar target\ledger-java-0.1.0.jar --spring.profiles.active=prod
 ```
 
@@ -171,7 +171,7 @@ Remove-Item data\ledgerdb_java.mv.db,data\ledgerdb_java.trace.db,data\ledgerdb_j
 数据目录：D:\电商订单的助手统计\pgdata_ledger
 数据库：ledger
 用户：ledger
-密码：CHANGE_ME_db_password
+密码：CHANGE_ME_DB_PASSWORD
 ```
 
 现有数据已迁入：
@@ -184,7 +184,7 @@ stores：131 个
 启动：
 
 ```powershell
-$env:DB_PASSWORD="CHANGE_ME_db_password"
+$env:DB_PASSWORD="CHANGE_ME_DB_PASSWORD"
 java -jar target\ledger-java-0.1.0.jar --spring.profiles.active=prod
 ```
 
@@ -292,7 +292,7 @@ POST /api/agent/chat
 L2 数据源改为 PostgreSQL 只读用户：
 
 ```
-L2_DB_URL=postgresql://ledger_ai:CHANGE_ME_ai_password@127.0.0.1:5433/ledger
+L2_DB_URL=postgresql://ledger_ai:CHANGE_ME@127.0.0.1:5433/ledger
 ```
 
 保留：
@@ -368,7 +368,7 @@ Tests run: 7, Failures: 0, Errors: 0
 恢复示例：
 
 ```powershell
-$env:PGPASSWORD="CHANGE_ME_db_password"
+$env:PGPASSWORD="CHANGE_ME_DB_PASSWORD"
 D:\PostgreSQL\bin\pg_restore.exe -h 127.0.0.1 -p 5433 -U ledger -d ledger --clean --if-exists backup\ledger_xxx.dump
 ```
 
@@ -380,4 +380,3 @@ D:\PostgreSQL\bin\pg_restore.exe -h 127.0.0.1 -p 5433 -U ledger -d ledger --clea
 4. 上传改异步队列；
 5. HTTPS、登录限流；
 6. 逐步停 Python 版。
-

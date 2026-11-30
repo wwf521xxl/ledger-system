@@ -58,7 +58,8 @@ public class LedgerParser {
     private static final Charset GB18030 = Charset.forName("GB18030");
     private static final Pattern TS = Pattern.compile("^(\\d{4})-(\\d{1,2})-(\\d{1,2})(?:[ T](\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?");
     private static final Pattern TRANSFER = Pattern.compile("提现|转账|保证金|充值|资金划转");
-    private static final int HEADER_SCAN_LIMIT = 30;
+    private static final int HEADER_SCAN_LIMIT = 100;
+    private static final int CHARSET_SAMPLE = 1024 * 1024;
 
     private record Header(int order, int time, int income, int expense, int type, int desc) {
     }
@@ -279,8 +280,8 @@ public class LedgerParser {
     }
 
     private static Charset detectCharset(BufferedInputStream in) throws IOException {
-        in.mark(64 * 1024);
-        byte[] prefix = in.readNBytes(64 * 1024);
+        in.mark(CHARSET_SAMPLE);
+        byte[] prefix = in.readNBytes(CHARSET_SAMPLE);
         in.reset();
         if (prefix.length >= 3 && (prefix[0] & 0xFF) == 0xEF
                 && (prefix[1] & 0xFF) == 0xBB && (prefix[2] & 0xFF) == 0xBF) {

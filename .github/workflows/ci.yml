@@ -26,6 +26,15 @@ jobs:
         env:
           BENCH_DB: bench/data/bench_ci.db
         run: python bench/test_plan_dsl.py
+      - name: Period derivation regression
+        run: python bench/test_period_derivation.py
+      - name: Plan enforcement regression
+        run: python bench/test_plan_enforcement.py
+      - name: Trace rotation regression
+        run: python bench/test_trace_rotation.py
+      - name: No stale L2 deploy copy
+        shell: bash
+        run: test ! -d server-deploy/l2-agent
 
   java-tests:
     runs-on: ubuntu-latest

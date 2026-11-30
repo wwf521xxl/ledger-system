@@ -13,8 +13,20 @@ import org.springframework.stereotype.Component;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * 首次启动时播种账号和店铺。
+ *
+ * 这里刻意不写真实员工姓名：仓库会公开，姓名属于个人信息。
+ * 真实姓名请通过配置注入（不入库），例如：
+ *   app.employees=1:张三,2:李四,3:王五
+ * 未配置时使用“员工01…员工16”作为占位显示名。
+ *
+ * 注意：seed 只在账号不存在时创建，因此线上已有账号的 displayName 不会被覆盖。
+ */
 @Component
 public class DataInitializer implements CommandLineRunner {
     private final AppUserRepository users;
@@ -24,19 +36,20 @@ public class DataInitializer implements CommandLineRunner {
     private final String employeePassword;
     private final String viewerPassword;
     private final String storeRoot;
+    private final Map<String, String> displayNames;
 
-    private static final String[][] EMPLOYEES = {
-            {"1", "易小婷"}, {"2", "天猫欧阳柳"}, {"3", "邓小美"}, {"4", "肖梅萍"},
-            {"5", "拼多多欧阳柳"}, {"6", "樊鑫"}, {"7", "胡彩丽"}, {"8", "刘晓燕"},
-            {"9", "谢娴娜"}, {"10", "马水艳"}, {"11", "周雨莎"}, {"12", "江薰艳"},
-            {"13", "巫雅茹"}, {"14", "罗娟"}, {"15", "肖洁"}, {"16", "肖津"}
+    /** 工号列表：账号名就是工号，与业务侧一致。 */
+    private static final String[] EMPLOYEE_IDS = {
+            "1", "2", "3", "4", "5", "6", "7", "8",
+            "9", "10", "11", "12", "13", "14", "15", "16"
     };
 
     public DataInitializer(AppUserRepository users, StoreRepository stores, PasswordEncoder encoder,
                            @Value("${app.admin-password}") String adminPassword,
                            @Value("${app.employee-password}") String employeePassword,
                            @Value("${app.viewer-password}") String viewerPassword,
-                           @Value("${app.store-root}") String storeRoot) {
+                           @Value("${app.store-root}") String storeRoot,
+                           @Value("${app.employees:}") String employeesSpec) {
         this.users = users;
         this.stores = stores;
         this.encoder = encoder;
@@ -44,6 +57,21 @@ public class DataInitializer implements CommandLineRunner {
         this.employeePassword = employeePassword;
         this.viewerPassword = viewerPassword;
         this.storeRoot = storeRoot;
+        this.displayNames = parseEmployees(employeesSpec);
+    }
+
+    /** 解析 "1:张三,2:李四"；格式不对的片段直接忽略，不阻塞启动。 */
+    private static Map<String, String> parseEmployees(String spec) {
+        Map<String, String> map = new HashMap<>();
+        if (spec == null || spec.isBlank()) return map;
+        for (String part : spec.split("[,;]")) {
+            int idx = part.indexOf(':');
+            if (idx <= 0) continue;
+            String id = part.substring(0, idx).trim();
+            String name = part.substring(idx + 1).trim();
+            if (!id.isEmpty() && !name.isEmpty()) map.put(id, name);
+        }
+        return map;
     }
 
     @Override
@@ -51,19 +79,22 @@ public class DataInitializer implements CommandLineRunner {
         seedUser("admin", adminPassword, Role.ADMIN);
         seedUser("employee", employeePassword, Role.EMPLOYEE);
         seedUser("boss", viewerPassword, Role.VIEWER);
-        for (String[] e : EMPLOYEES) {
-            AppUser user = users.findByUsername(e[0]).orElse(null);
+        for (int i = 0; i < EMPLOYEE_IDS.length; i++) {
+            String username = EMPLOYEE_IDS[i];
+            String displayName = displayNames.getOrDefault(username,
+                    String.format("员工%02d", i + 1));
+            AppUser user = users.findByUsername(username).orElse(null);
             if (user == null) {
-                user = new AppUser(e[0], encoder.encode(employeePassword), Role.EMPLOYEE);
-                user.setDisplayName(e[1]);
+                user = new AppUser(username, encoder.encode(employeePassword), Role.EMPLOYEE);
+                user.setDisplayName(displayName);
                 users.save(user);
-                System.out.println("[seed] employee=" + e[0] + " name=" + e[1]);
+                System.out.println("[seed] employee=" + username + " name=" + displayName);
             } else if (user.getDisplayName() == null || user.getDisplayName().isBlank()) {
-                user.setDisplayName(e[1]);
+                user.setDisplayName(displayName);
                 users.save(user);
             }
         }
-        // 10 个员工一人一号后，停用旧的共用 employee 账号。
+        // 16 个员工一人一号后，停用旧的共用 employee 账号。
         users.findByUsername("employee").ifPresent(u -> {
             if (u.isActive()) {
                 u.setActive(false);

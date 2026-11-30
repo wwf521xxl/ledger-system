@@ -46,7 +46,7 @@ public class SecurityConfig {
                         .requestMatchers("/boss", "/boss/**").hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers("/api/flows/**").hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers("/api/summary/**").hasAnyRole("ADMIN", "VIEWER")
-                        .requestMatchers("/api/upload/**").authenticated()
+                        .requestMatchers("/api/upload/**").hasAnyRole("EMPLOYEE", "ADMIN")
                         .requestMatchers("/api/boss/**").hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers("/api/semantic/**").hasAnyRole("ADMIN", "VIEWER")
                         .requestMatchers("/api/ops/**").hasRole("ADMIN")

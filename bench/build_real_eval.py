@@ -1,4 +1,4 @@
-﻿"""Build a desensitised, real-data 131-store evaluation database.
+"""Build a desensitised, real-data 131-store evaluation database.
 
 Source: production PostgreSQL (read-only ledger_ai), copied into SQLite so the
 existing L2 tools and benchmark runner can run unchanged.
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 PROJECT = ROOT.parent
 sys.path.insert(0, str(PROJECT / "tools" / "pydeps"))
 
-DEFAULT_SOURCE = "postgresql://ledger_ai:CHANGE_ME_ai_password@127.0.0.1:5433/ledger"
+DEFAULT_SOURCE = "postgresql://ledger_ai:CHANGE_ME@127.0.0.1:5433/ledger"
 
 
 def h(s: str) -> str:
@@ -212,4 +212,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

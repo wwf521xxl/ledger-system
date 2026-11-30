@@ -200,7 +200,18 @@ python bench\run_redteam.py --db bench\data\real_131.db --cases bench\redteam_in
 
 ---
 
-## 9. 下一步
+## 10. P1 收口
+
+- 单 L2 源：`server-deploy/l2-agent` 已删除，用 `server-deploy/build-l2.ps1` 生成；
+- 一键验收：`ci/verify.ps1`；
+- 最新月契约：`latest_month_mismatch=0`；
+- 人工标注表：`bench/label_sheet.py` 生成 `real_131.labels.csv`，`validate_labels.py` 当前有意报 `0/100`，等待业务人员签核。
+
+详见 [docs/p1_fixes.md](../docs/p1_fixes.md)。
+
+---
+
+## 11. 下一步
 
 1. 用真实 131 店脱敏数据重建评测集，扩到 150–200 题；
 2. LLM 跑完整 100 题 × 2 次，报告方差与置信区间；

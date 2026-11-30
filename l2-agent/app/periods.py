@@ -42,16 +42,13 @@ def prev_period(code):
 
 
 def latest_period(conn):
-    # flows is the source of truth; periods is a legacy metadata table that can
-    # lag behind a newly imported month.
+    # v_flow_fact is the source of truth. The legacy periods table is not used
+    # by L2; it can lag behind a newly imported month.
     try:
         row = conn.execute("SELECT MAX(period) p FROM v_flow_fact").fetchone()
-        if row and row["p"]:
-            return row["p"]
+        return row["p"] if row and row["p"] else None
     except Exception:
-        pass
-    row = conn.execute("SELECT code FROM periods ORDER BY start_date DESC LIMIT 1").fetchone()
-    return row["code"] if row else None
+        return None
 
 
 def all_periods(conn):
@@ -59,8 +56,6 @@ def all_periods(conn):
         rows = conn.execute(
             "SELECT DISTINCT period p FROM v_flow_fact ORDER BY period"
         ).fetchall()
-        if rows:
-            return [r["p"] for r in rows]
+        return [r["p"] for r in rows]
     except Exception:
-        pass
-    return [r["code"] for r in conn.execute("SELECT code FROM periods ORDER BY start_date")]
+        return []

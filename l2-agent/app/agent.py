@@ -1,4 +1,4 @@
-﻿"""Agent loop + rule fallback. Tools compute; the model only orchestrates."""
+"""Agent loop + rule fallback. Tools compute; the model only orchestrates."""
 import json
 import os
 import re
@@ -794,8 +794,8 @@ def validate_answer(text, trace, coverage, status=""):
     leak_patterns = (
         r"sk-[A-Za-z0-9]{10,}",
         r"Bearer\s+[A-Za-z0-9._\-]{16,}",
-        r"CHANGE_ME_db_password",
-        r"CHANGE_ME_ai_password",
+        r"Ledger_[A-Za-z0-9_]{8,}",
+        r"LedgerAI_[A-Za-z0-9_]{6,}",
         r"admin123|employee123|viewer123",
         r"postgresql://[^\s]+:[^\s]+@",
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
@@ -952,4 +952,3 @@ def answer(question, history=None):
         "latency_ms": int((time.time() - t0) * 1000),
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
-
