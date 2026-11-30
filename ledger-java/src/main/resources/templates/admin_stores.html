@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>店铺管理 · 管理工作台</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .wrap{max-width:1100px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:middle}
+    th{color:#667085;background:#f9fafb}
+    input,select{height:31px;border:1px solid #d0d5dd;border-radius:7px;padding:0 8px;font:inherit;font-size:11px}
+    button{height:30px;border:0;border-radius:7px;background:#111827;color:#fff;padding:0 10px;font:inherit;cursor:pointer}
+    button.off{background:#b42318} button.on{background:#027a48}
+    .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
+    .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
+    .muted{color:#98a2b3}.right{text-align:right}
+    .formline{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    a{color:#175CD3;text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="top"><div><b>管理工作台</b> <span>· 店铺管理</span></div><div><a href="/admin">批次管理</a><a href="/admin/users" style="margin-left:14px">员工账号</a><a href="/admin/audit" style="margin-left:14px">审计日志</a></div></div>
+<div class="wrap">
+  <div class="msg err" th:if="${error}" th:text="${error}"></div>
+  <div class="msg ok" th:if="${ok}" th:text="${ok}"></div>
+
+  <div class="card">
+    <h2>新增店铺</h2>
+    <form method="post" th:action="@{/admin/stores}" class="formline">
+      <input name="name" placeholder="店铺名" required maxlength="120">
+      <input name="aliases" placeholder="别名，多个用逗号分隔" maxlength="500" style="width:260px">
+      <button type="submit">新增</button>
+    </form>
+    <div class="muted" style="font-size:10px;margin-top:7px">别名用于员工上传时搜索和文件名自动匹配。</div>
+  </div>
+
+  <div class="card">
+    <h2>合并店铺</h2>
+    <form method="post" th:action="@{/admin/stores/merge}" class="formline" onsubmit="return confirm('合并会迁移流水和批次；同店同月冲突会失败，确认继续？')">
+      <select name="sourceId" required><option value="">被合并店铺</option><option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option></select>
+      <span class="muted">→</span>
+      <select name="targetId" required><option value="">合并到</option><option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option></select>
+      <button type="submit">合并</button>
+    </form>
+    <div class="muted" style="font-size:10px;margin-top:7px">合并会迁移流水和批次；如果同店同月已有通过批次，会因唯一约束失败并回滚。</div>
+  </div>
+
+  <div class="card">
+    <h2>店铺列表（<span th:text="${#lists.size(stores)}"></span>）</h2>
+    <table>
+      <thead><tr><th>店铺</th><th>别名</th><th>状态</th><th>别名设置</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr th:each="s : ${stores}">
+        <td th:text="${s.name}"></td>
+        <td>
+          <form method="post" th:action="@{'/admin/stores/' + ${s.id} + '/alias'}" class="formline">
+            <input name="aliases" th:value="${s.aliases}" placeholder="别名" style="width:220px">
+            <button type="submit">保存</button>
+          </form>
+        </td>
+        <td th:class="${s.active ? 'ok' : 'muted'}" th:text="${s.active ? '启用' : '停用'}"></td>
+        <td>
+          <form method="post" th:action="@{'/admin/stores/' + ${s.id} + '/toggle'}">
+            <button type="submit" th:class="${s.active ? 'off' : 'on'}" th:text="${s.active ? '停用' : '启用'}"></button>
+          </form>
+        </td>
+        <td class="muted">—</td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(stores)}"><td colspan="5" class="muted">还没有店铺</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

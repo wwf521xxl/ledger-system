@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>每日个人业绩 · 统计店铺账务助手</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .top b{font-size:14px}.top span{font-size:11px;color:#667085}
+    .top a{font-size:11px;color:#175CD3;text-decoration:none;margin-left:10px}
+    .wrap{max-width:1000px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
+    .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    label{display:block;font-size:11px;color:#475467;margin-bottom:4px}
+    input,select,textarea{width:100%;height:36px;border:1px solid #d0d5dd;border-radius:8px;padding:0 9px;font:inherit;font-size:12px;box-sizing:border-box;background:#fff}
+    textarea{height:64px;padding:8px 9px;resize:vertical}
+    button{height:38px;border:0;border-radius:8px;background:#111827;color:#fff;padding:0 16px;font:inherit;cursor:pointer}
+    .muted{color:#98a2b3;font-size:10px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left}
+    th{color:#667085;background:#f9fafb}
+    .right{text-align:right}
+    .logout{background:none;color:#667085;height:auto;padding:0 0 0 10px}
+    @media(max-width:700px){.grid{grid-template-columns:1fr}.wrap{padding:0 10px}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>每日个人业绩</b> <span>手工填写 · 不限时间 · 任意店铺</span></div>
+  <div><span th:text="${username}">员工</span>
+    <a th:href="@{/upload}">批量上传</a>
+    <form th:action="@{/logout}" method="post" style="display:inline">
+      <button class="logout" type="submit">退出</button>
+    </form>
+  </div>
+</div>
+<div class="wrap">
+  <div class="msg err" th:if="${error}" th:text="${error}"></div>
+  <div class="msg ok" th:if="${ok}" th:text="${ok}"></div>
+
+  <div class="card">
+    <h2>填写今日/某日业绩</h2>
+    <form th:action="@{/performance}" method="post">
+      <div class="grid">
+        <div>
+          <label>日期</label>
+          <input type="date" name="bizDate" th:value="${today}" required>
+        </div>
+        <div>
+          <label>店铺（任意选择）</label>
+          <select name="storeId" required>
+            <option value="">请选择店铺</option>
+            <option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option>
+          </select>
+        </div>
+        <div>
+          <label>个人 GMV</label>
+          <input type="number" step="0.01" min="0" name="gmv" value="0">
+        </div>
+        <div>
+          <label>订单数</label>
+          <input type="number" step="1" min="0" name="orders" value="0">
+        </div>
+        <div>
+          <label>退款</label>
+          <input type="number" step="0.01" min="0" name="refund" value="0">
+        </div>
+        <div>
+          <label>经营净额</label>
+          <input type="number" step="0.01" name="net" value="0">
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        <label>备注</label>
+        <textarea name="remark" maxlength="500" placeholder="可选，例如：补录、异常说明"></textarea>
+      </div>
+      <div style="margin-top:12px">
+        <button type="submit">保存业绩</button>
+        <span class="muted">同一天、同一店铺再次保存会覆盖上一次。</span>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>我最近填写的业绩</h2>
+    <table>
+      <thead><tr><th>日期</th><th>店铺</th><th class="right">GMV</th><th class="right">订单</th><th class="right">退款</th><th class="right">净额</th><th>备注</th></tr></thead>
+      <tbody>
+      <tr th:each="e : ${entries}">
+        <td th:text="${e.date}"></td>
+        <td th:text="${e.store}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.gmv,1,2)}"></td>
+        <td class="right" th:text="${e.orders}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.refund,1,2)}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.net,1,2)}"></td>
+        <td class="muted" th:text="${e.remark}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(entries)}"><td colspan="7" class="muted">还没有填写记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

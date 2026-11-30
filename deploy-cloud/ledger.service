@@ -1,0 +1,22 @@
+[Unit]
+Description=统计店铺账务助手 (Spring Boot 8080)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=ledgerapp
+Group=ledgerapp
+WorkingDirectory=/opt/ledger
+EnvironmentFile=/opt/ledger/env
+ExecStart=/usr/bin/java $JAVA_OPTS -jar /opt/ledger/app/ledger-java.jar
+Restart=always
+RestartSec=5
+SuccessExitStatus=143
+LimitNOFILE=65535
+StandardOutput=append:/opt/ledger/logs/app.log
+StandardError=append:/opt/ledger/logs/app.log
+
+[Install]
+WantedBy=multi-user.target

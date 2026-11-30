@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>老板看板 · 账务系统</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:11px 22px;display:flex;justify-content:space-between;align-items:center}
+    .top b{font-size:14px}.top span{font-size:11px;color:#667085}
+    .wrap{max-width:1240px;margin:18px auto;padding:0 16px}
+    .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+    .stat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+    .stat .k{font-size:10px;color:#667085}.stat .v{font-size:18px;font-weight:600;margin-top:4px}.stat .s{font-size:10px;color:#98a2b3;margin-top:2px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-bottom:12px}
+    h2{font-size:13px;margin:0 0 10px}
+    .coverage{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:9px 12px;margin-bottom:10px;font-size:11px;color:#475467;line-height:1.7}
+    .stale{border-color:#F59E0B;background:#FFFBEB;color:#92400E}
+    .structure{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .struct{border:1px solid #eaecf0;border-radius:9px;padding:9px;background:#fff}
+    .struct .k{font-size:10px;color:#667085}.struct .v{font-size:15px;font-weight:600;margin-top:3px}.struct .r{font-size:9px;color:#98a2b3;margin-top:2px}
+    .compare-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .cmp{border:1px solid #eaecf0;border-radius:9px;padding:9px}
+    .cmp .k{font-size:10px;color:#667085}.cmp .v{font-size:15px;font-weight:600;margin-top:3px}.cmp .s{font-size:9px;margin-top:2px}
+    .rank-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .rank-title{font-size:10px;color:#667085;margin:0 0 6px}
+    .rank-cols table{font-size:10px}
+    @media(max-width:700px){.structure{grid-template-columns:repeat(2,1fr)}.compare-grid{grid-template-columns:1fr}.rank-cols{grid-template-columns:1fr}}
+    table{width:100%;border-collapse:collapse;font-size:10.5px}
+    th,td{padding:6px 7px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
+    th{color:#667085;background:#f9fafb;font-weight:600}
+    .right{text-align:right}.neg{color:#b42318}.muted{color:#98a2b3}
+    .toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+    input,select{height:30px;border:1px solid #d0d5dd;border-radius:7px;padding:0 7px;font:inherit;font-size:10.5px;background:#fff}
+    input[type=date]{width:130px}
+    button{height:30px;border:0;border-radius:7px;background:#111827;color:#fff;padding:0 10px;font:inherit;font-size:10.5px;cursor:pointer}
+    button[disabled]{opacity:.4;cursor:default}
+    .anomaly-list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .anomaly{border:1px solid #eaecf0;border-radius:9px;padding:8px;font-size:10px}
+    .anomaly .n{font-weight:600}.anomaly .m{color:#667085;margin-top:3px}
+    .tag{display:inline-block;padding:1px 5px;border-radius:999px;background:#FEF3F2;color:#B42318;margin-right:3px;font-size:9px}
+    .tag.blue{background:#EFF8FF;color:#175CD3}.tag.orange{background:#FFFAEB;color:#B54708}
+    .bars{display:flex;flex-direction:column;gap:4px}
+    .bar-row{display:grid;grid-template-columns:46px 1fr 92px;gap:7px;align-items:center;font-size:10px}
+    .bar-wrap{background:#f2f4f7;border-radius:5px;height:14px;overflow:hidden}
+    .bar{height:100%;background:#111827;border-radius:5px}
+    .dates{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+    .date-btn{font-size:9px;padding:2px 6px;border-radius:999px;border:1px solid #eaecf0;background:#fff;color:#475467}
+    .date-btn.on{background:#111827;color:#fff;border-color:#111827}
+    .modal{position:fixed;inset:0;background:rgba(16,24,40,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+    .modal.show{display:flex}
+    .modal-card{background:#fff;border-radius:14px;max-width:760px;width:100%;max-height:84vh;overflow:auto;padding:16px}
+    .modal-head{display:flex;justify-content:space-between;align-items:center}
+    .modal-head h3{margin:0;font-size:15px}.modal-head button{background:none;color:#667085;font-size:18px;height:auto}
+    .chat-log{max-height:230px;overflow:auto;background:#f9fafb;border:1px solid #eaecf0;border-radius:8px;padding:9px;font-size:11px;line-height:1.7}
+    .chat-input{display:flex;gap:6px;margin-top:7px}.chat-input input{flex:1;height:32px}
+    .chat-input button{height:32px}
+    button.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+    @media(max-width:1100px){.stats{grid-template-columns:repeat(3,1fr)}.anomaly-list{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}.anomaly-list{grid-template-columns:1fr}.bar-row{grid-template-columns:38px 1fr 78px}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>老板看板</b> <span>· 只读 · Java / PostgreSQL</span></div>
+  <div><span th:text="${username}">boss</span>
+    <a href="/admin" style="font-size:11px;margin-left:12px">管理员</a>
+    <form th:action="@{/logout}" method="post" style="display:inline">
+      <button style="background:none;color:#667085;height:auto;padding:0 0 0 10px">退出</button>
+    </form>
+  </div>
+</div>
+<div class="wrap">
+  <div class="coverage" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <b>查看月份</b>
+    <select id="pageMonth" style="min-width:120px"></select>
+    <button id="toggleAnnual" type="button" class="ghost">年度汇总</button>
+    <span class="muted">切换月份后 KPI、异常、趋势、月度店铺和流水一起变</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="k">月份</div><div class="v" id="statMonth">—</div><div class="s">当前查看</div></div>
+    <div class="stat"><div class="k">GMV</div><div class="v" id="statGmv">—</div><div class="s" id="statOrders">—</div></div>
+    <div class="stat"><div class="k">退款</div><div class="v" id="statRefund">—</div><div class="s" id="statRefundRate">—</div></div>
+    <div class="stat"><div class="k">经营净额</div><div class="v" id="statNet">—</div><div class="s">不含资金划转</div></div>
+    <div class="stat"><div class="k">覆盖率</div><div class="v" id="statCoverage">—</div><div class="s">已上传 / 总店数</div></div>
+    <div class="stat"><div class="k">异常店铺</div><div class="v" id="statAnomaly">—</div><div class="s">断流/高退款/负净额/缺数</div></div>
+  </div>
+
+  <div id="stale" class="coverage stale" style="display:none"></div>
+  <div class="coverage" id="coverage"></div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">数据质量</h2>
+      <span class="muted" style="font-size:10px">只读</span>
+    </div>
+    <div class="structure" id="dataQuality" style="margin-top:9px"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">经营结构 / 费率</h2>
+      <span class="muted" style="font-size:10px">流水口径，不含商品成本/人工/投流</span>
+    </div>
+    <div class="structure" id="structure" style="margin-top:9px"></div>
+  </div>
+
+  <div class="card" id="anomalyPanel" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">异常店铺</h2><span class="muted" style="font-size:10px">点击店铺查看汇总</span>
+    </div>
+    <div class="anomaly-list" id="anomalies" style="margin-top:9px"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">环比 / 同比</h2>
+      <span class="muted" style="font-size:10px" id="compareHint"></span>
+    </div>
+    <div class="compare-grid" id="compare" style="margin-top:9px"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">月度趋势</h2>
+      <select id="trendMetric"><option value="gmv">GMV</option><option value="net">经营净额</option><option value="orders">订单数</option><option value="refundRate">退款率</option></select>
+    </div>
+    <div class="bars" id="trendBars" style="margin-top:9px"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">排行榜</h2>
+      <select id="rankMetric"><option value="gmv">GMV</option><option value="net">经营净额</option><option value="refundRate">退款率</option></select>
+    </div>
+    <div class="rank-cols" style="margin-top:9px">
+      <div><h3 class="rank-title" id="rankTopTitle">Top 5</h3><table><thead><tr><th>#</th><th>店铺</th><th class="right">数值</th></tr></thead><tbody id="rankTop"></tbody></table></div>
+      <div><h3 class="rank-title" id="rankBottomTitle">Bottom 5</h3><table><thead><tr><th>#</th><th>店铺</th><th class="right">数值</th></tr></thead><tbody id="rankBottom"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="card" id="annualCard" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">年度汇总</h2>
+      <div style="display:flex;gap:6px;align-items:center"><select id="year"></select><button id="loadAnnualBtn" type="button" class="ghost">加载年度汇总</button></div>
+    </div>
+    <div class="coverage" id="annualSummary" style="margin:9px 0">点击“加载年度汇总”查看，避免首屏等待。</div>
+    <div style="max-height:38vh;overflow:auto">
+      <table><thead><tr><th>店铺</th><th>月份数</th><th class="right">GMV</th><th class="right">订单</th><th class="right">退款率</th><th class="right">经营净额</th></tr></thead>
+        <tbody id="annualRows"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">按店铺排名</h2>
+      <div style="display:flex;gap:6px;align-items:center"><select id="storeRankMetric"><option value="gmv">GMV</option><option value="net">经营净额</option><option value="refundRate">退款率</option><option value="days">天数</option></select><span class="muted" style="font-size:10px">点击店铺看详情</span></div>
+    </div>
+    <div style="max-height:42vh;overflow:auto;margin-top:9px">
+      <table><thead><tr><th>#</th><th>店铺</th><th>状态</th><th class="right">GMV</th><th class="right">订单</th><th class="right">退款率</th><th class="right">经营净额</th><th class="right">天数</th></tr></thead>
+        <tbody id="monthStores"></tbody></table>
+    </div>
+  </div>
+
+  <div class="card" id="flowCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">流水明细</h2>
+      <button id="export">导出当前筛选</button>
+    </div>
+    <div class="toolbar">
+      <select id="flowMonth"></select>
+      <select id="flowStore"><option value="">全部店铺</option></select>
+      <input type="date" id="flowFrom"><input type="date" id="flowTo">
+      <select id="flowType"><option value="">全部类型</option></select>
+      <select id="flowSort"><option value="date_desc">日期 新→旧</option><option value="date_asc">日期 旧→新</option><option value="amount_desc">金额 高→低</option><option value="amount_asc">金额 低→高</option></select>
+      <button id="prev">上一页</button><button id="next">下一页</button>
+    </div>
+    <div class="coverage" id="flowSummary"></div>
+    <div class="coverage" id="flowTypeAudit" style="font-size:10px"></div>
+    <div id="flowDistribution" style="margin:6px 0 8px"></div>
+    <div class="dates" id="flowDates"></div>
+    <div style="max-height:46vh;overflow:auto">
+      <table><thead><tr><th>日期</th><th>类型</th><th>明细类型</th><th class="right">收入</th><th class="right">支出</th><th class="right">净额</th></tr></thead>
+        <tbody id="rows"></tbody></table>
+    </div>
+    <div class="coverage" id="foot"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">AI 问数</h2><span class="muted" style="font-size:10px">Python L2 · PostgreSQL 只读</span>
+    </div>
+    <div class="chat-log" id="chatLog" style="margin-top:8px"><div class="muted">可以问：2026-10 中旬 GMV 多少？哪个店退款率最高？缺哪些店？</div></div>
+    <div class="chat-input"><input id="question" maxlength="500" placeholder="输入问题…"><button id="ask">问</button></div>
+    <div class="toolbar" style="margin-top:6px;margin-bottom:0">
+      <button id="exportExcel" class="ghost">导出 Excel</button>
+      <button id="exportPdf" class="ghost">导出 PDF</button>
+      <button id="copyAnswer" class="ghost">复制给老板</button>
+      <span class="muted" style="font-size:9px">先提问，再导出当前回答</span>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="flowModal">
+  <div class="modal-card" style="max-width:520px">
+    <div class="modal-head"><h3>流水详情</h3><button id="closeFlow">×</button></div>
+    <div id="flowBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="storeModal">
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="storeTitle">店铺</h3><button id="closeStore">×</button></div>
+    <div id="storeBody"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => Number(n || 0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = n => (Number(n || 0) * 100).toFixed(1) + '%';
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let MONTH = '', YEAR = '', STORES = [], DATA = null;
+let ANNUAL_LOADED = false;
+let FLOW_STORE = '', FLOW_FROM = '', FLOW_TO = '', FLOW_TYPE = '', FLOW_SORT = 'date_desc', PAGE = 1, PAGES = 1, SEQ = 0;
+let FLOW_ROWS = [];
+let DIST_ROWS = [];
+const SESSION_ID = sessionStorage.getItem('ledger_ai_session') ||
+  (crypto.randomUUID ? crypto.randomUUID() : 's' + Date.now());
+sessionStorage.setItem('ledger_ai_session', SESSION_ID);
+let LAST_AI = null;
+
+async function boot(){
+  const d = await (await fetch('/api/boss')).json();
+  if(!d.ok || d.empty){ $('statMonth').textContent = '暂无数据'; return; }
+  MONTH = d.month; STORES = d.stores || [];
+  render(d);
+}
+function fillMonthSelects(){
+  const html = (DATA.months || []).map(m => `<option value="${m}">${m}</option>`).join('');
+  for(const id of ['pageMonth', 'flowMonth']){
+    const el = $(id);
+    if(!el) continue;
+    el.innerHTML = html;
+    el.value = MONTH;
+    el.onchange = () => switchMonth(el.value);
+  }
+}
+function switchMonth(month){
+  MONTH = month;
+  FLOW_STORE = ''; FLOW_FROM = ''; FLOW_TO = ''; FLOW_TYPE = ''; PAGE = 1;
+  const from = $('flowFrom'), to = $('flowTo');
+  if(from) from.value = ''; if(to) to.value = '';
+  refreshMonth();
+}
+function render(d){
+  DATA = d;
+  const t = d.totals || {}, c = d.coverage || {};
+  fillMonthSelects();
+  $('statMonth').textContent = d.month;
+  $('statGmv').textContent = money(t.gmv);
+  $('statOrders').textContent = Number(t.orders || 0).toLocaleString('zh-CN') + ' 笔订单';
+  $('statRefund').textContent = money(t.refund);
+  $('statRefundRate').textContent = '退款率 ' + pct(t.refundRate);
+  $('statNet').textContent = money(t.net);
+  $('statNet').className = 'v ' + (Number(t.net) < 0 ? 'neg' : '');
+  $('statCoverage').textContent = `${c.uploaded || 0}/${c.total || 0}`;
+  $('statAnomaly').textContent = (d.anomalies || []).length;
+
+  $('stale').style.display = d.stale ? 'block' : 'none';
+  if(d.stale) $('stale').innerHTML = `数据月份是 <b>${esc(d.month)}</b>，当前月份已更新；请让管理员确认是否已导入最新数据。`;
+
+  $('coverage').innerHTML = `覆盖 <b>${c.uploaded || 0}/${c.total || 0}</b>` +
+    (c.missing ? ` ｜ 缺 <span class="neg">${c.missing}</span> 家：${esc((c.missingStores || []).join('、'))}` : ' ｜ 全部已上传') +
+    ` ｜ 共 ${STORES.length} 家店铺`;
+
+  const anomalies = d.anomalies || [];
+  $('anomalyPanel').style.display = anomalies.length ? 'block' : 'none';
+  $('anomalies').innerHTML = anomalies.map(a => `
+    <div class="anomaly" data-id="${a.storeId}">
+      <div class="n">${(a.tags || []).map(x => `<span class="tag ${x.includes('高退款') ? 'orange' : (x.includes('断流') ? 'blue' : '')}">${esc(x)}</span>`).join('')}${esc(a.storeName)}</div>
+      <div class="m">GMV ${money(a.gmv)} ｜ 退款率 ${pct(a.refundRate)} ｜ 净额 ${money(a.net)}</div>
+    </div>`).join('');
+  bindStoreRows($('anomalies'));
+
+  renderTrend();
+  renderStructure();
+  renderDataQuality();
+  renderCompare();
+  renderRank();
+  renderMonthStores();
+  fillFlowSelects();
+}
+function renderTrend(){
+  const metric = $('trendMetric').value;
+  const rows = (DATA.trend || []);
+  if(!rows.length){ $('trendBars').innerHTML = '<div class="muted">暂无趋势</div>'; return; }
+  const vals = rows.map(x => Number(x[metric] || 0));
+  const max = Math.max(1, ...vals.map(Math.abs));
+  $('trendBars').innerHTML = rows.map((x, i) => {
+    const v = vals[i], w = Math.max(1, Math.round(Math.abs(v) / max * 100));
+    let label = metric === 'refundRate' ? pct(v) : (metric === 'orders' ? Number(v).toLocaleString('zh-CN') : money(v));
+    return `<div class="bar-row"><div>${esc(String(x.month).slice(2))}</div><div class="bar-wrap"><div class="bar" style="width:${w}%"></div></div><div class="right">${label}</div></div>`;
+  }).join('');
+}
+function renderStructure(){
+  const t = DATA.totals || {};
+  const items = [
+    ['GMV', money(t.gmv), `${Number(t.orders || 0).toLocaleString('zh-CN')} 单 ｜ 客单价 ${money(t.aov)}`],
+    ['退款', money(t.refund), `退款率 ${pct(t.refundRate)}`],
+    ['技术服务费', money(t.serviceFee), `费率 ${pct(t.serviceFeeRate)}`],
+    ['其他扣费', money(t.otherExpense), `费率 ${pct(t.otherExpenseRate)}`],
+    ['经营净额', money(t.net), `净额率 ${pct(t.netRate)}`],
+    ['资金划转', money(t.transferNet), '不计入经营净额'],
+    ['流水收入', money(t.income), `流水支出 ${money(t.expense)}`],
+    ['订单数', Number(t.orders || 0).toLocaleString('zh-CN'), `GMV / 订单 = ${money(t.aov)}`]
+  ];
+  $('structure').innerHTML = items.map(([k, v, r]) => `<div class="struct"><div class="k">${k}</div><div class="v">${v}</div><div class="r">${r}</div></div>`).join('');
+}
+function fmtChange(v){ return v == null ? '—' : (Number(v) >= 0 ? '+' : '') + (Number(v) * 100).toFixed(1) + '%'; }
+function fmtPP(v){ return v == null ? '—' : (Number(v) >= 0 ? '+' : '') + (Number(v) * 100).toFixed(1) + ' 个百分点'; }
+function renderDataQuality(){
+  const q = DATA.dataQuality || {}, c = DATA.coverage || {};
+  const items = [
+    ['覆盖', `${c.uploaded || 0}/${c.total || 0}`, c.missing ? `缺 ${c.missing} 家` : '全部已上传'],
+    ['处理中批次', q.pending || 0, 'PENDING / PARSING'],
+    ['失败批次', q.failed || 0, 'REJECTED / CONFLICT'],
+    ['新上传记录', q.batches || 0, '仅 Java 新上传'],
+    ['最后上传', q.lastUpload ? String(q.lastUpload).replace('T', ' ').slice(0, 16) : '—', ''],
+    ['最后完成', q.lastReview ? String(q.lastReview).replace('T', ' ').slice(0, 16) : '—', '']
+  ];
+  $('dataQuality').innerHTML = items.map(([k, v, r]) =>
+    `<div class="struct"><div class="k">${k}</div><div class="v ${k === '失败批次' && Number(v) > 0 ? 'neg' : ''}">${v}</div><div class="r">${r}</div></div>`).join('');
+}
+function renderCompare(){
+  const c = DATA.compare || {};
+  const rows = [
+    ['环比', c.mom || {}, c.prevMonth || ''],
+    ['同比', c.yoy || {}, c.prevYear || '']
+  ];
+  $('compareHint').textContent = `本月 ${MONTH} ｜ 上期对比`;
+  $('compare').innerHTML = rows.map(([label, m, base]) => {
+    if(!m.available) return `<div class="cmp"><div class="k">${label}（${esc(base || '—')}）</div><div class="v muted">无对比数据</div><div class="s">需先有${label === '同比' ? '去年同月' : '上个月'}数据</div></div>`;
+    const cls = v => Number(v) < 0 ? 'neg' : '';
+    return `<div class="cmp"><div class="k">${label}（vs ${esc(base)}）</div>
+      <div class="v">GMV <span class="${cls(m.gmvChange)}">${fmtChange(m.gmvChange)}</span></div>
+      <div class="s">净额 ${fmtChange(m.netChange)} ｜ 订单 ${fmtChange(m.ordersChange)}</div>
+      <div class="s">退款率变化 ${fmtPP(m.refundRateChange)}</div></div>`;
+  }).join('');
+}
+function renderRank(){
+  const metric = $('rankMetric').value;
+  const label = metric === 'gmv' ? 'GMV' : (metric === 'net' ? '经营净额' : '退款率');
+  const rows = (DATA.stores || []).filter(x => metric !== 'refundRate' || Number(x.gmv) > 0);
+  const sorted = rows.slice().sort((a, b) => Number(b[metric] || 0) - Number(a[metric] || 0));
+  const fmt = v => metric === 'refundRate' ? pct(v) : money(v);
+  const cell = (x, i) => `<tr data-id="${x.id}" style="cursor:pointer"><td>${i + 1}</td><td>${esc(x.name)}</td><td class="right">${fmt(x[metric])}</td></tr>`;
+  $('rankTopTitle').textContent = `Top 5 · ${label}`;
+  $('rankBottomTitle').textContent = `Bottom 5 · ${label}`;
+  $('rankTop').innerHTML = sorted.slice(0, 5).map(cell).join('') || '<tr><td colspan="3" class="muted">无数据</td></tr>';
+  $('rankBottom').innerHTML = sorted.slice(-5).reverse().map(cell).join('') || '<tr><td colspan="3" class="muted">无数据</td></tr>';
+  bindStoreRows($('rankTop')); bindStoreRows($('rankBottom'));
+}
+function renderMonthStores(){
+  const metric = $('storeRankMetric') ? $('storeRankMetric').value : 'gmv';
+  const rows = (DATA.stores || []).slice().sort((a, b) => Number(b[metric] || 0) - Number(a[metric] || 0));
+  $('monthStores').innerHTML = rows.map((s, i) => `
+    <tr data-id="${s.id}" style="cursor:pointer"><td>${i + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.status)}</td>
+      <td class="right">${money(s.gmv)}</td><td class="right">${Number(s.orders || 0).toLocaleString('zh-CN')}</td>
+      <td class="right">${pct(s.refundRate)}</td><td class="right ${Number(s.net) < 0 ? 'neg' : ''}">${money(s.net)}</td>
+      <td class="right">${s.days || 0}/${s.dim || 0}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">暂无数据</td></tr>';
+  bindStoreRows($('monthStores'));
+}
+function bindStoreRows(box){
+  box.querySelectorAll('[data-id]').forEach(el => el.onclick = () => openStore(Number(el.dataset.id)));
+}
+function fillFlowSelects(){
+  if(!$('flowMonth').options.length){
+    $('flowMonth').innerHTML = (DATA.months || []).map(m => `<option value="${m}">${m}</option>`).join('');
+    $('flowMonth').value = MONTH;
+    $('flowMonth').onchange = () => { MONTH = $('flowMonth').value; FLOW_STORE=''; FLOW_FROM=''; FLOW_TO=''; FLOW_TYPE=''; PAGE=1; refreshMonth(); };
+  }
+  $('flowStore').innerHTML = `<option value="">全部店铺</option>` + STORES.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('flowStore').value = FLOW_STORE;
+}
+async function refreshMonth(){
+  const d = await (await fetch('/api/boss?month=' + encodeURIComponent(MONTH))).json();
+  if(d.ok) render(d);
+  loadFlows(1);
+}
+async function years(){
+  const d = await (await fetch('/api/summary/years')).json();
+  const ys = d.years || [];
+  if(!ys.length) return;
+  YEAR = ys[0];
+  $('year').innerHTML = ys.map(y => `<option value="${y}">${y} 年</option>`).join('');
+  $('year').value = YEAR;
+  $('year').onchange = () => { YEAR = $('year').value; loadAnnual(); };
+  loadAnnual();
+}
+async function loadAnnual(){
+  const d = await (await fetch('/api/summary?year=' + encodeURIComponent(YEAR))).json();
+  if(!d.ok) return;
+  const t = d.totals || {};
+  $('annualSummary').innerHTML = `${d.year} 年 ｜ 已统计 ${t.months || 0} 个月 ｜ GMV ${money(t.gmv)} ｜ 订单 ${Number(t.orders || 0).toLocaleString('zh-CN')} ｜ 退款率 ${pct(t.refundRate)} ｜ 净额 ${money(t.net)}`;
+  $('annualRows').innerHTML = (d.stores || []).map(s => `
+    <tr><td>${esc(s.name)}</td><td>${s.months}</td><td class="right">${money(s.gmv)}</td>
+      <td class="right">${Number(s.orders || 0).toLocaleString('zh-CN')}</td><td class="right">${pct(s.refundRate)}</td>
+      <td class="right ${Number(s.net) < 0 ? 'neg' : ''}">${money(s.net)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">暂无数据</td></tr>';
+}
+
+function flowQuery(page){
+  const q = new URLSearchParams({month:MONTH, page:String(page), page_size:'50', sort:FLOW_SORT});
+  if(FLOW_STORE) q.set('store_id', FLOW_STORE);
+  if(FLOW_FROM) q.set('date_from', FLOW_FROM);
+  if(FLOW_TO) q.set('date_to', FLOW_TO);
+  if(FLOW_TYPE) q.set('type', FLOW_TYPE);
+  return q;
+}
+async function loadFlows(page){
+  const seq = ++SEQ;
+  const r = await fetch('/api/flows?' + flowQuery(page));
+  const d = await r.json();
+  if(seq !== SEQ) return;
+  if(!d.ok){ $('flowSummary').textContent = '加载失败'; return; }
+  PAGE = d.page; PAGES = d.pages;
+  if(!$('flowType').options.length || $('flowType').options.length === 1){
+    $('flowType').innerHTML = '<option value="">全部类型</option>' + (d.types || []).map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  }
+  const s = d.summary || {};
+  $('flowSummary').innerHTML = `当前筛选 <b>${d.total}</b> 条 ｜ 流水收入 ${money(s.income)} ｜ 流水支出 ${money(s.expense)} ｜ 流水净额 ${money(s.net)} ｜ 日期 ${esc(s.dateFrom || '—')} ~ ${esc(s.dateTo || '—')}`;
+  $('flowDates').innerHTML = [`<button class="date-btn ${!FLOW_FROM && !FLOW_TO ? 'on' : ''}" data-date="">全部日期</button>`]
+    .concat((d.dates || []).map(x => `<button class="date-btn ${FLOW_FROM===x.date && FLOW_TO===x.date ? 'on' : ''}" data-date="${x.date}">${x.date.slice(5)} <span class="muted">${x.rows}</span></button>`)).join('');
+  $('flowDates').querySelectorAll('[data-date]').forEach(b => b.onclick = () => { FLOW_FROM = b.dataset.date; FLOW_TO = b.dataset.date; $('flowFrom').value=FLOW_FROM; $('flowTo').value=FLOW_TO; loadFlows(1); });
+  FLOW_ROWS = d.rows || [];
+  const ta = d.typeAudit || {};
+  const found = ta.found || {};
+  const missingCount = Number(ta.missingCount || 0);
+  const unclassified = ta.unclassified || [];
+  const missing = ta.missing || {};
+  const missingItems = Object.keys(missing).flatMap(type => (missing[type] || []).map(v => `${type} ｜ ${v}`));
+  const auditParts = Object.keys(ta.curated || {}).map(type => {
+    const total = (ta.curated[type] || []).length;
+    const hit = (found[type] || []).length;
+    return `${type} ${hit}/${total}`;
+  });
+  $('flowTypeAudit').innerHTML = `明细类型校验：${auditParts.join(' ｜ ') || '—'}`
+    + (missingCount ? ` ｜ <span class="neg">缺 ${missingCount} 项</span>` : ' ｜ <span class="pos">清单齐全</span>')
+    + (unclassified.length ? ` ｜ <span class="neg">未分类 ${unclassified.length} 项</span>` : '')
+    + (missingItems.length ? `<details style="margin-top:3px"><summary style="cursor:pointer">查看缺失 ${missingItems.length} 项</summary>${missingItems.map(x => `<div>${esc(x)} <span class="muted">（本月无此类流水）</span></div>`).join('')}</details>` : '')
+    + (unclassified.length ? `<details style="margin-top:3px"><summary style="cursor:pointer">查看未分类</summary>${unclassified.slice(0, 20).map(u => `<div>${esc(u.type)} ｜ ${esc(u.detailType)} ｜ ${u.count} 条</div>`).join('')}</details>` : '');
+  const dist = d.distribution || [];
+  DIST_ROWS = dist;
+  const distTotals = dist.reduce((a, x) => {
+    a.cnt += Number(x.cnt || 0);
+    a.income += Number(x.income || 0);
+    a.expense += Number(x.expense || 0);
+    a.net += Number(x.net || 0);
+    return a;
+  }, {cnt: 0, income: 0, expense: 0, net: 0});
+  const distRows = dist.map((x, i) => {
+    const oc = Number(x.orderCount || 0);
+    const sc = Number(x.storeCount || 0);
+    const orderCell = oc === 0 ? '<span class="muted">无</span>'
+      : oc === 1 ? esc(x.sampleOrder || '—') : `${oc} 个`;
+    const storeCell = sc === 0 ? '—' : sc === 1 ? esc(x.sampleStore || '—') : `${sc} 家`;
+    const timeCell = !x.minDate ? '—'
+      : String(x.minDate) === String(x.maxDate) ? esc(x.minDate)
+      : `${esc(x.minDate)} ~ ${esc(x.maxDate)}`;
+    return `<tr data-dist-index="${i}">
+      <td>${esc(x.bizType)}</td>
+      <td>${esc(x.detailType)}${x.classified ? '' : ' <span class="tag" style="background:#fff7ed;color:#9a3412">未分类</span>'}</td>
+      <td class="right">${Number(x.cnt || 0).toLocaleString('zh-CN')}</td>
+      <td class="right">${money(x.income)}</td>
+      <td class="right">${money(x.expense)}</td>
+      <td class="right ${Number(x.net) < 0 ? 'neg' : ''}">${money(x.net)}</td>
+      <td>${orderCell}</td>
+      <td>${timeCell}</td>
+      <td>${storeCell}</td>
+      <td><button type="button" class="ghost dist-toggle" data-dist-index="${i}">查看明细</button></td>
+    </tr>`;
+  }).join('');
+  const distTotalRow = `<tr style="font-weight:600;background:#f9fafb">
+    <td>合计</td><td>${dist.length} 类</td>
+    <td class="right">${distTotals.cnt.toLocaleString('zh-CN')}</td>
+    <td class="right">${money(distTotals.income)}</td>
+    <td class="right">${money(distTotals.expense)}</td>
+    <td class="right ${distTotals.net < 0 ? 'neg' : ''}">${money(distTotals.net)}</td>
+    <td>—</td><td>—</td><td>—</td><td></td>
+  </tr>`;
+  $('flowDistribution').innerHTML = `<details open><summary style="cursor:pointer;font-size:11px;color:#344054">明细类型分布（当前筛选，共 ${dist.length} 类）</summary>
+    <table style="margin-top:5px"><thead><tr><th>类型</th><th>明细类型</th><th class="right">条数</th><th class="right">收入</th><th class="right">支出</th><th class="right">净额</th><th>订单号</th><th>时间</th><th>店铺</th><th></th></tr></thead>
+    <tbody>${distRows || '<tr><td colspan="10" class="muted">当前筛选没有数据</td></tr>'}${dist.length ? distTotalRow : ''}</tbody></table></details>`;
+  $('rows').innerHTML = FLOW_ROWS.map((x, i) => `<tr data-flow-index="${i}" style="cursor:pointer"><td>${esc(x.date)}</td>
+    <td>${esc(x.type)}</td><td>${esc(x.detailType || x.desc || '未分类')}${x.classified ? '' : ' <span class="tag" style="background:#fff7ed;color:#9a3412">未分类</span>'}</td>
+    <td class="right">${money(x.income)}</td><td class="right">${money(x.expense)}</td>
+    <td class="right ${Number(x.net) < 0 ? 'neg' : ''}">${money(x.net)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">没有数据</td></tr>';
+  $('foot').textContent = `第 ${PAGE}/${PAGES} 页 ｜ 共 ${d.total} 条 ｜ 全部流水，含资金划转`;
+  $('prev').disabled = PAGE <= 1; $('next').disabled = PAGE >= PAGES;
+}
+
+function openFlow(index){
+  const x = FLOW_ROWS[index];
+  if(!x) return;
+  const raw = x.orderNo == null ? '' : String(x.orderNo).trim();
+  const orders = raw ? raw.split(/[,，;；|/]+/).map(s => s.trim()).filter(Boolean) : [];
+  const orderHtml = orders.length
+    ? orders.map(o => `<span class="tag" style="word-break:break-all">${esc(o)}</span>`).join(' ')
+    : '<span class="muted">无</span>';
+  const row = (k, v) => `<tr><th style="width:90px">${k}</th><td>${v}</td></tr>`;
+  $('flowBody').innerHTML = `<table>
+    ${row('订单号', orderHtml)}
+    ${row('日期', esc(x.date || '—'))}
+    ${row('店铺', esc(x.storeName || '—'))}
+    ${row('类型', esc(x.type || '—'))}
+    ${row('明细类型', esc(x.detailType || x.desc || '未分类'))}
+    ${row('收入', money(x.income))}
+    ${row('支出', money(x.expense))}
+    ${row('净额', `<span class="${Number(x.net) < 0 ? 'neg' : ''}">${money(x.net)}</span>`)}
+  </table>`;
+  $('flowModal').classList.add('show');
+}
+
+function distQuery(x, page){
+  const q = new URLSearchParams();
+  q.set('month', MONTH);
+  if(FLOW_STORE) q.set('store_id', FLOW_STORE);
+  if(FLOW_FROM) q.set('date_from', FLOW_FROM);
+  if(FLOW_TO) q.set('date_to', FLOW_TO);
+  q.set('biz_type', x.bizType || '');
+  q.set('detail_type', x.bizDesc || '');
+  q.set('sort', FLOW_SORT);
+  q.set('page', page);
+  q.set('page_size', '200');
+  return q;
+}
+
+function orderText(raw){
+  const s = raw == null ? '' : String(raw).trim();
+  if(!s) return '<span class="muted">无</span>';
+  const parts = s.split(/[,，;；|/]+/).map(v => v.trim()).filter(Boolean);
+  return parts.length ? parts.map(v => `<span class="tag" style="word-break:break-all">${esc(v)}</span>`).join(' ') : '<span class="muted">无</span>';
+}
+
+async function loadDistDetail(index, page, box, x){
+  if(page === 1) box.innerHTML = '<span class="muted">加载明细中…</span>';
+  try{
+    const r = await fetch('/api/flows/detail?' + distQuery(x, page));
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    const rows = (d.rows || []).map(v => `<tr>
+      <td>${orderText(v.orderNo)}</td>
+      <td>${esc(v.date || '—')}</td>
+      <td>${esc(v.storeName || '—')}</td>
+      <td class="right">${money(v.income)}</td>
+      <td class="right">${money(v.expense)}</td>
+      <td class="right ${Number(v.net) < 0 ? 'neg' : ''}">${money(v.net)}</td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">该分类没有明细</td></tr>';
+    const foot = `共 ${Number(d.total || 0).toLocaleString('zh-CN')} 条 ｜ 第 ${d.page}/${d.pages} 页`
+      + (d.page < d.pages ? ` <button type="button" class="ghost dist-more" data-dist-index="${index}" data-next-page="${d.page + 1}">加载更多</button>` : '');
+    if(page === 1){
+      box.innerHTML = `<table style="margin-top:3px"><thead><tr><th>订单号</th><th>时间</th><th>店铺</th><th class="right">收入</th><th class="right">支出</th><th class="right">净额</th></tr></thead>
+        <tbody>${rows}</tbody></table><div class="muted dist-foot" style="font-size:10px;margin-top:3px">${foot}</div>`;
+    }else{
+      box.querySelector('tbody').insertAdjacentHTML('beforeend', rows);
+      box.querySelector('.dist-foot').innerHTML = foot;
+    }
+  }catch(e){
+    box.innerHTML = `<span class="neg">明细加载失败：${esc(e.message)}</span>`;
+  }
+}
+
+function toggleDistDetail(index, btn){
+  const tr = btn.closest('tr');
+  const next = tr.nextElementSibling;
+  if(next && next.classList.contains('dist-detail-row')){
+    next.remove();
+    btn.textContent = '查看明细';
+    return;
+  }
+  const detail = document.createElement('tr');
+  detail.className = 'dist-detail-row';
+  detail.innerHTML = '<td colspan="10"><div class="dist-detail-box"></div></td>';
+  tr.after(detail);
+  btn.textContent = '收起明细';
+  loadDistDetail(index, 1, detail.querySelector('.dist-detail-box'), DIST_ROWS[index]);
+}
+
+async function openStore(id){  const d = await (await fetch(`/api/boss/store/${id}?month=${encodeURIComponent(MONTH)}`)).json();  if(!d.ok) return;
+  const s = d.store || {};
+  $('storeTitle').textContent = s.name || '店铺';
+  $('storeBody').innerHTML = `<div class="coverage">GMV ${money(s.gmv)} ｜ 订单 ${Number(s.orders||0).toLocaleString('zh-CN')} ｜ 退款率 ${pct(s.refundRate)} ｜ 净额 ${money(s.net)}</div>
+    <table><thead><tr><th>月份</th><th class="right">GMV</th><th class="right">订单</th><th class="right">净额</th></tr></thead><tbody>
+    ${(d.trend || []).map(x => `<tr><td>${esc(x.month)}</td><td class="right">${money(x.gmv)}</td><td class="right">${Number(x.orders||0).toLocaleString('zh-CN')}</td><td class="right">${money(x.net)}</td></tr>`).join('')}
+    </tbody></table>`;
+  $('storeModal').classList.add('show');
+}
+function chat(role, html){
+  const div = document.createElement('div'); div.style.margin = '4px 0';
+  div.innerHTML = `<b>${role === 'user' ? '你' : 'AI'}：</b>${html}`;
+  $('chatLog').appendChild(div); $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  return div;
+}
+async function ask(){
+  const q = $('question').value.trim(); if(!q) return;
+  $('question').value = ''; chat('user', esc(q));
+  const thinking = chat('ai', '<span class="muted">思考中…</span>');
+  try{
+    const r = await fetch('/api/agent/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({question:q, session_id:SESSION_ID})});
+    const d = await r.json(); if(!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    thinking.remove();
+    d.question = d.question || q;
+    LAST_AI = d;
+    const c = d.coverage || {};
+    const related = (d.related_stores || []).map(name => {
+      const s = STORES.find(x => x.name === name);
+      return s ? `<button class="ghost" style="height:24px;padding:0 7px;margin:2px 3px 0 0" data-store-id="${s.id}">${esc(name)}</button>` : `<span class="tag blue">${esc(name)}</span>`;
+    }).join('');
+    let attr = '';
+    const attrStep = (d.trace || []).find(s => s.tool === 'explain_change' && s.result && s.result.data);
+    if(attrStep){
+      const a = attrStep.result.data;
+      const rows = (a.drivers || []).slice(0, 5).map((x, i) =>
+        `<div style="display:flex;justify-content:space-between;gap:8px;font-size:10px;padding:2px 0;border-bottom:1px solid #f2f4f7">
+          <span>${i + 1}. ${esc(x.store)}</span>
+          <span class="${Number(x.delta) >= 0 ? 'pos' : 'neg'}">${Number(x.delta) >= 0 ? '+' : ''}${money(x.delta)}${x.share == null ? '' : '（' + pct(x.share) + '）'}</span>
+        </div>`).join('');
+      const evidence = (a.evidence || []).slice(0, 3).map(e =>
+        `<div class="muted">${esc(e.date || '')} ${esc(e.type || '')} ${esc((e.description || '').slice(0, 24))}：${money(e.net)}</div>`).join('');
+      attr = `<div style="margin-top:6px;padding:6px 7px;background:#f8fafc;border:1px solid #eef2f6;border-radius:6px">
+        <div style="font-size:10px;font-weight:600;margin-bottom:3px">归因：${esc(a.period_b)} → ${esc(a.period_a)} ${esc(a.metric_label)} ${money(a.delta)}</div>
+        ${rows}
+        ${evidence ? `<details style="margin-top:3px"><summary style="cursor:pointer;font-size:10px;color:#667085">查看证据流水</summary>${evidence}</details>` : ''}
+      </div>`;
+    }
+    let extra = '';
+    const p = d.plan;
+    const planLine = p ? `<div class="muted" style="font-size:9px;margin-top:3px">计划：${esc(p.intent || '')} / ${esc(p.period || '—')} / ${esc(p.metric || '')}${p.store ? ' / ' + esc(p.store) : ''}</div>` : '';
+    if(Array.isArray(d.trace) && d.trace.length){
+      extra = '<details style="margin-top:4px"><summary style="cursor:pointer;color:#667085">查看推理过程</summary>' +
+        d.trace.map((s, i) => `<div class="muted">${i + 1}. ${esc(s.tool || '')} ${esc(JSON.stringify(s.args || {}))} ${s.latency_ms || 0}ms${s.error ? ' ｜ 错误' : ''}</div>`).join('') +
+        '</details>';
+    }
+    chat('ai', esc(d.answer || '没有返回').replace(/\n/g,'<br>') +
+      `<div style="margin-top:4px">${related}</div>` + attr + planLine +
+      `<div class="muted" style="margin-top:3px">数据截止 ${esc(MONTH)} ｜ 覆盖 ${c.uploaded || 0}/${c.total || 0} ｜ ${esc(d.status || '')}</div>` + extra);
+    $('chatLog').querySelectorAll('[data-store-id]').forEach(el => {
+      el.onclick = () => openStore(Number(el.dataset.storeId));
+    });
+  }catch(e){ thinking.remove(); chat('ai', `<span class="neg">${esc(e.message)}</span>`); }
+}
+async function exportAI(fmt){
+  if(!LAST_AI){ alert('先向 AI 提一个问题，再导出。'); return; }
+  try{
+    const r = await fetch('/api/agent/export/' + fmt, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(LAST_AI)
+    });
+    if(!r.ok) throw new Error('导出失败 HTTP ' + r.status);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'AI分析_' + (MONTH || '') + '.' + (fmt === 'xlsx' ? 'xlsx' : 'pdf');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }catch(e){ alert(e.message); }
+}
+async function copyAnswer(){
+  if(!LAST_AI){ alert('先向 AI 提一个问题。'); return; }
+  const c = LAST_AI.coverage || {};
+  const text = `问题：${LAST_AI.question || ''}\n\n${LAST_AI.answer || ''}\n\n数据：${MONTH}，覆盖 ${c.uploaded || 0}/${c.total || 0}`;
+  try{
+    await navigator.clipboard.writeText(text);
+    chat('ai', '<span class="muted">已复制，可直接发给老板。</span>');
+  }catch(e){ alert('复制失败，请手动选择文字。'); }
+}
+
+$('trendMetric').onchange = renderTrend;
+$('rankMetric').onchange = renderRank;
+$('storeRankMetric').onchange = renderMonthStores;
+$('loadAnnualBtn').onclick = async () => {
+  if(ANNUAL_LOADED) return;
+  ANNUAL_LOADED = true;
+  $('loadAnnualBtn').disabled = true;
+  $('annualSummary').textContent = '加载中…';
+  await years();
+  $('loadAnnualBtn').textContent = '已加载';
+  $('loadAnnualBtn').disabled = true;
+};
+$('toggleAnnual').onclick = () => {
+  const card = $('annualCard');
+  const show = card.style.display === 'none';
+  card.style.display = show ? 'block' : 'none';
+  $('toggleAnnual').textContent = show ? '收起年度' : '年度汇总';
+  if(show && !ANNUAL_LOADED) $('loadAnnualBtn').click();
+  if(show) card.scrollIntoView({behavior:'smooth', block:'start'});
+};
+$('flowStore').onchange = () => { FLOW_STORE = $('flowStore').value; loadFlows(1); };
+$('flowFrom').onchange = () => { FLOW_FROM = $('flowFrom').value; loadFlows(1); };
+$('flowTo').onchange = () => { FLOW_TO = $('flowTo').value; loadFlows(1); };
+$('flowType').onchange = () => { FLOW_TYPE = $('flowType').value; loadFlows(1); };
+$('flowSort').onchange = () => { FLOW_SORT = $('flowSort').value; loadFlows(1); };
+$('prev').onclick = () => { if(PAGE > 1) loadFlows(PAGE - 1); };
+$('next').onclick = () => { if(PAGE < PAGES) loadFlows(PAGE + 1); };
+$('export').onclick = () => { const q = flowQuery(1); q.delete('page'); q.delete('page_size'); window.location.href = '/api/flows/export?' + q; };
+$('closeStore').onclick = () => $('storeModal').classList.remove('show');
+$('storeModal').onclick = e => { if(e.target === $('storeModal')) $('storeModal').classList.remove('show'); };
+$('closeFlow').onclick = () => $('flowModal').classList.remove('show');
+$('flowModal').onclick = e => { if(e.target === $('flowModal')) $('flowModal').classList.remove('show'); };
+$('rows').addEventListener('click', e => {
+  const tr = e.target.closest ? e.target.closest('[data-flow-index]') : null;
+  if(tr) openFlow(Number(tr.dataset.flowIndex));
+});
+$('flowDistribution').addEventListener('click', e => {
+  const toggle = e.target.closest ? e.target.closest('.dist-toggle') : null;
+  if(toggle){
+    toggleDistDetail(Number(toggle.dataset.distIndex), toggle);
+    return;
+  }
+  const more = e.target.closest ? e.target.closest('.dist-more') : null;
+  if(more){
+    const index = Number(more.dataset.distIndex);
+    const box = more.closest('.dist-detail-box');
+    if(box) loadDistDetail(index, Number(more.dataset.nextPage), box, DIST_ROWS[index]);
+  }
+});
+$('ask').onclick = ask;
+$('question').addEventListener('keydown', e => { if(e.key === 'Enter') ask(); });
+$('exportExcel').onclick = () => exportAI('xlsx');
+$('exportPdf').onclick = () => exportAI('pdf');
+$('copyAnswer').onclick = copyAnswer;
+boot();
+if('IntersectionObserver' in window){
+  const flowObserver = new IntersectionObserver(entries => {
+    if(entries.some(e => e.isIntersecting)){
+      flowObserver.disconnect();
+      loadFlows(1);
+    }
+  }, {rootMargin:'300px'});
+  flowObserver.observe($('flowCard'));
+}else{
+  loadFlows(1);
+}
+</script>
+</body>
+</html>

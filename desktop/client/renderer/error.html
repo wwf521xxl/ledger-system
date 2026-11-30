@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>无法连接 · 统计店铺账务助手</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#FFF7E8,#FFE8C2);color:#3A2A1A;min-height:100vh;display:flex;align-items:center;justify-content:center}
+    .card{width:min(560px,92vw);background:#fff;border:1px solid #E5C99C;border-radius:20px;padding:30px 32px;box-shadow:0 24px 60px rgba(122,72,18,.16)}
+    .icon{font-size:34px;margin-bottom:8px}
+    h1{font-size:22px;margin:0 0 8px}
+    p{font-size:13px;line-height:1.8;color:#6B4F2E}
+    .url{font-size:12px;background:#FFF8EC;border-radius:9px;padding:9px 11px;word-break:break-all;color:#8A6A45}
+    .actions{display:flex;gap:10px;margin-top:18px}
+    button{height:40px;border:0;border-radius:10px;padding:0 16px;font:inherit;cursor:pointer}
+    .primary{background:#F6A623;color:#3A2A1A;font-weight:600}
+    .ghost{background:#fff;border:1px solid #E5C99C;color:#6B4F2E}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">⚠️</div>
+    <h1>无法打开系统</h1>
+    <p>客户端无法连接服务器。请确认主机已开机、地址正确、和主机在同一网络。</p>
+    <div class="url" id="url"></div>
+    <div class="actions">
+      <button class="primary" id="retry">重新尝试</button>
+      <button class="ghost" id="settings">服务器设置</button>
+    </div>
+  </div>
+  <script src="error.js"></script>
+</body>
+</html>

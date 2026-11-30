@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>员工账号 · 管理工作台</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .wrap{max-width:980px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:middle}
+    th{color:#667085;background:#f9fafb}
+    input{height:31px;border:1px solid #d0d5dd;border-radius:7px;padding:0 8px;font:inherit;font-size:11px}
+    button{height:30px;border:0;border-radius:7px;background:#111827;color:#fff;padding:0 10px;font:inherit;cursor:pointer}
+    button.off{background:#b42318} button.on{background:#027a48}
+    .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
+    .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
+    .muted{color:#98a2b3}.right{text-align:right}
+    .formline{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    a{color:#175CD3;text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>管理工作台</b> <span>· 员工账号</span></div>
+  <div><a href="/admin">批次管理</a><a href="/boss" style="margin-left:14px">经营看板</a></div>
+</div>
+<div class="wrap">
+  <div class="msg err" th:if="${error}" th:text="${error}"></div>
+  <div class="msg ok" th:if="${ok}" th:text="${ok}"></div>
+
+  <div class="card">
+    <h2>新增员工</h2>
+    <form method="post" th:action="@{/admin/users}" class="formline">
+      <input name="username" placeholder="账号，如 17" required maxlength="20">
+      <input name="displayName" placeholder="姓名" required maxlength="60">
+      <input name="password" type="password" placeholder="初始密码，至少 6 位" required minlength="6">
+      <button type="submit">新增</button>
+    </form>
+    <div class="muted" style="font-size:10px;margin-top:7px">账号用于登录，姓名用于审核记录和上传人显示。</div>
+  </div>
+
+  <div class="card">
+    <h2>员工账号（<span th:text="${#lists.size(users)}"></span>）</h2>
+    <table>
+      <thead><tr><th>账号</th><th>姓名</th><th>状态</th><th>创建时间</th><th>重置密码</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr th:each="u : ${users}">
+        <td th:text="${u.username}"></td>
+        <td th:text="${u.displayLabel}"></td>
+        <td th:class="${u.active ? 'ok' : 'muted'}" th:text="${u.active ? '启用' : '停用'}"></td>
+        <td th:text="${#temporals.format(u.createdAt, 'yyyy-MM-dd HH:mm')}"></td>
+        <td>
+          <form method="post" th:action="@{'/admin/users/' + ${u.id} + '/reset'}" class="formline">
+            <input name="password" type="password" placeholder="新密码" required minlength="6" style="width:100px">
+            <button type="submit">重置</button>
+          </form>
+        </td>
+        <td>
+          <form method="post" th:action="@{'/admin/users/' + ${u.id} + '/toggle'}">
+            <button type="submit" th:class="${u.active ? 'off' : 'on'}" th:text="${u.active ? '停用' : '启用'}"></button>
+          </form>
+        </td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(users)}"><td colspan="6" class="muted">还没有员工账号</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

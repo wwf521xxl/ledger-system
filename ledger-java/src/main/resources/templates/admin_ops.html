@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<title>系统监控 · 统计店铺账务助手</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f5f7fa;color:#111827;font:13px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+  header{background:#111827;color:#fff;padding:12px 18px;display:flex;align-items:center;gap:14px}
+  header b{font-size:15px}
+  header a{color:#c7d2fe;text-decoration:none;font-size:12px}
+  .wrap{max-width:1180px;margin:16px auto;padding:0 14px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:13px 14px;min-height:150px}
+  .card h3{margin:0 0 8px;font-size:12px;color:#667085;font-weight:600;text-transform:uppercase}
+  .big{font-size:26px;font-weight:700;letter-spacing:-.5px}
+  .muted{color:#667085;font-size:11px}
+  .ok{color:#047857}.bad{color:#b91c1c}.warn{color:#b45309}
+  .row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:11px;border-bottom:1px solid #f3f4f6}
+  .row:last-child{border-bottom:0}
+  .wide{grid-column:span 3}
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th,td{padding:4px 6px;border-bottom:1px solid #f0f2f5;text-align:left}
+  th{color:#667085;font-weight:600}
+  .flex{display:flex;justify-content:space-between;align-items:center}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}.wide{grid-column:span 1}}
+</style>
+</head>
+<body>
+<header>
+  <b>系统监控</b>
+  <a href="/admin">返回管理台</a>
+  <a href="/boss">老板看板</a>
+  <span class="muted" style="margin-left:auto" id="updated">加载中…</span>
+</header>
+<div class="wrap">
+  <div class="grid">
+    <div class="card">
+      <h3>健康检查</h3>
+      <div class="big" id="health">—</div>
+      <div class="muted" id="healthDetail"></div>
+      <div id="healthRows" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>接口错误率</h3>
+      <div class="big" id="apiRate">—</div>
+      <div class="muted" id="apiDetail"></div>
+      <div class="row"><span>请求数</span><b id="apiTotal">—</b></div>
+      <div class="row"><span>4xx/5xx</span><b id="apiErrors">—</b></div>
+      <div class="muted" style="margin-top:6px">最近 24 小时（落库，重启后仍保留）</div>
+    </div>
+    <div class="card">
+      <h3>LLM 失败率</h3>
+      <div class="big" id="llmRate">—</div>
+      <div class="muted" id="llmDetail"></div>
+      <div class="row"><span>LLM 调用</span><b id="llmTotal">—</b></div>
+      <div class="row"><span>失败/降级</span><b id="llmFailed">—</b></div>
+      <div class="muted" style="margin-top:6px">读取 l2-agent/data/traces.jsonl</div>
+    </div>
+
+    <div class="card wide">
+      <div class="flex"><h3 style="margin:0">备份状态 / 磁盘</h3><span class="muted" id="backupAt"></span></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:8px">
+        <div>
+          <div class="big" id="backupStatus">—</div>
+          <div class="muted" id="backupMsg"></div>
+          <div class="row"><span>最新备份</span><b id="backupDump">—</b></div>
+          <div class="row"><span>大小</span><b id="backupSize">—</b></div>
+        </div>
+        <div>
+          <div class="big" id="diskFree">—</div>
+          <div class="muted">磁盘剩余</div>
+          <div class="row"><span>已用比例</span><b id="diskPct">—</b></div>
+          <div class="row"><span>Flyway</span><b id="flyway">—</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h3>阈值告警</h3>
+      <div class="muted" id="alertConfig"></div>
+      <table>
+        <thead><tr><th>时间</th><th>类型</th><th>消息</th><th>已送达</th></tr></thead>
+        <tbody id="alertsBody"><tr><td colspan="4" class="muted">暂无</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card wide">
+      <h3>最近 API 错误</h3>
+      <table>
+        <thead><tr><th>时间</th><th>路径</th><th>状态</th><th>耗时</th></tr></thead>
+        <tbody id="errorsBody"><tr><td colspan="4" class="muted">暂无</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card wide">
+      <h3>最近 LLM 调用</h3>
+      <table>
+        <thead><tr><th>状态 / 问题</th></tr></thead>
+        <tbody id="llmRecent"><tr><td class="muted">暂无</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const pct = v => (Number(v || 0) * 100).toFixed(1) + '%';
+const num = v => Number(v || 0).toLocaleString('zh-CN');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function set(id, text, cls) { const el=$(id); if(!el) return; el.textContent=text; if(cls){el.className='big '+cls;} }
+
+async function refresh(){
+  try{
+    const r = await fetch('/api/ops/summary', {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d = await r.json();
+    const h = d.health || {};
+    const healthy = h.db && h.l2;
+    set('health', healthy ? '正常' : '异常', healthy ? 'ok' : 'bad');
+    $('healthDetail').textContent = `DB ${h.db?'OK':'FAIL'} · L2 ${h.l2?'OK':'FAIL'} · Flyway ${h.flyway||'—'}`;
+    $('healthRows').innerHTML = `
+      <div class="row"><span>数据库延迟</span><b>${h.dbLatencyMs==null?'—':h.dbLatencyMs+'ms'}</b></div>
+      <div class="row"><span>L2 延迟</span><b>${h.l2LatencyMs==null?'—':h.l2LatencyMs+'ms'}</b></div>
+      <div class="row"><span>L2 状态</span><b>${h.l2Status==null?'—':h.l2Status}</b></div>`;
+    const a = d.api || {};
+    set('apiRate', pct(a.errorRate), (a.errorRate||0) > 0.05 ? 'bad' : 'ok');
+    $('apiDetail').textContent = `数据源：${a.source || 'process-memory'} · ${a.since ? new Date(a.since).toLocaleString() : '—'}`;
+    $('apiTotal').textContent = num(a.total);
+    $('apiErrors').textContent = num(a.errors);
+    const errors = (a.recent || []).filter(x => Number(x.status) >= 400).slice(-12).reverse();
+    $('errorsBody').innerHTML = errors.length ? errors.map(x =>
+      `<tr><td>${esc(new Date(x.at).toLocaleTimeString())}</td><td>${esc(x.path)}</td><td class="${Number(x.status)>=500?'bad':'warn'}">${x.status}</td><td>${x.ms}ms</td></tr>`
+    ).join('') : '<tr><td colspan="4" class="muted">暂无</td></tr>';
+    const l = d.llm || {};
+    if(l.available){
+      set('llmRate', pct(l.failureRate), (l.failureRate||0) > 0.2 ? 'bad' : 'ok');
+      $('llmDetail').textContent = `统计截至 ${l.traceFile ? 'trace 文件' : '—'}`;
+      $('llmTotal').textContent = num(l.total);
+      $('llmFailed').textContent = num(l.failed);
+      $('llmRecent').innerHTML = (l.recent && l.recent.length) ? l.recent.slice().reverse().map(x => `<tr><td>${esc(x)}</td></tr>`).join('') : '<tr><td class="muted">暂无</td></tr>';
+    } else {
+      set('llmRate', '无数据', 'warn');
+      $('llmDetail').textContent = l.error || 'trace 文件不存在';
+      $('llmTotal').textContent='—'; $('llmFailed').textContent='—';
+      $('llmRecent').innerHTML = '<tr><td class="muted">暂无</td></tr>';
+    }
+    const b = d.backup || {};
+    const okB = b.status === 'ok';
+    set('backupStatus', b.status === 'ok' ? '成功' : (b.status === 'failed' ? '失败' : (b.status || '—')), okB ? 'ok' : (b.status==='failed'?'bad':'warn'));
+    $('backupMsg').textContent = b.message || '';
+    $('backupAt').textContent = b.timestamp ? new Date(b.timestamp).toLocaleString() : '';
+    $('backupDump').textContent = b.dump ? b.dump.split(/[\\/]/).pop() : '—';
+    $('backupSize').textContent = b.size ? (b.size/1024/1024).toFixed(1)+' MB' : '—';
+    const disk = d.disk || {};
+    set('diskFree', disk.usableGb == null ? '—' : disk.usableGb + ' GB', (disk.usedPct||0)>0.9?'bad':'ok');
+    $('diskPct').textContent = pct(disk.usedPct);
+    $('flyway').textContent = h.flyway || '—';
+    const al = d.alerts || {};
+    $('alertConfig').textContent = `API ≥ ${pct(al.apiThreshold)} / LLM ≥ ${pct(al.llmThreshold)}，最少 ${al.minRequests || 3} 次请求`;
+    const fired = (al.fired || []);
+    $('alertsBody').innerHTML = fired.length ? fired.map(x =>
+      `<tr><td>${esc(new Date().toLocaleTimeString())}</td><td>${esc(x.kind)}</td><td>${esc(x.message)}</td><td class="${x.delivered ? 'ok' : 'warn'}">${x.delivered ? '是' : '否'}</td></tr>`
+    ).join('') : '<tr><td colspan="4" class="muted">本次未触发</td></tr>';
+    $('updated').textContent = '更新于 ' + new Date(d.generatedAt).toLocaleTimeString();
+  }catch(e){
+    $('updated').textContent = '刷新失败：' + e.message;
+    set('health','异常','bad');
+  }
+}
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

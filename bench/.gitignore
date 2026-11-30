@@ -1,0 +1,7 @@
+data/*.db
+data/*.db-journal
+data/*.questions.jsonl
+reports/*.jsonl
+reports/*.csv
+reports/*.md
+!reports/.gitkeep

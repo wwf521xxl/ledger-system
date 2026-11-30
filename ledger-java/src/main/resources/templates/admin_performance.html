@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>员工每日业绩 · 管理后台</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .top b{font-size:14px}.top span{font-size:11px;color:#667085}
+    .top a{font-size:11px;color:#175CD3;text-decoration:none;margin-left:10px}
+    .wrap{max-width:1200px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    .filters{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+    label{display:block;font-size:10px;color:#667085;margin-bottom:4px}
+    input,select{height:34px;border:1px solid #d0d5dd;border-radius:8px;padding:0 8px;font:inherit;font-size:11px;box-sizing:border-box;background:#fff}
+    button{height:34px;border:0;border-radius:8px;background:#111827;color:#fff;padding:0 14px;font:inherit;cursor:pointer}
+    .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+    .stat{background:#f9fafb;border:1px solid #eaecf0;border-radius:9px;padding:9px}
+    .stat small{display:block;color:#667085;font-size:10px;margin-bottom:3px}
+    .stat b{font-size:14px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left}
+    th{color:#667085;background:#f9fafb}
+    .right{text-align:right}
+    .muted{color:#98a2b3;font-size:10px}
+    .logout{background:none;color:#667085;height:auto;padding:0 0 0 10px}
+    @media(max-width:800px){.stats{grid-template-columns:1fr 1fr}.wrap{padding:0 10px}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>员工每日业绩</b> <span>管理员查看 · 不做员工排名</span></div>
+  <div><span th:text="${username}">管理员</span>
+    <a th:href="@{/admin}">管理工作台</a>
+    <a th:href="@{/performance}">我的填写</a>
+    <form th:action="@{/logout}" method="post" style="display:inline">
+      <button class="logout" type="submit">退出</button>
+    </form>
+  </div>
+</div>
+<div class="wrap">
+  <div class="card">
+    <h2>筛选</h2>
+    <form method="get" th:action="@{/admin/performance}" class="filters">
+      <div><label>月份</label><input type="month" name="month" th:value="${month}"></div>
+      <div><label>员工</label>
+        <select name="employeeId">
+          <option value="">全部员工</option>
+          <option th:each="u : ${employees}" th:value="${u.id}" th:text="${u.displayLabel}"
+                  th:selected="${employeeId != null and employeeId == u.id}"></option>
+        </select>
+      </div>
+      <div><label>店铺</label>
+        <select name="storeId">
+          <option value="">全部店铺</option>
+          <option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"
+                  th:selected="${storeId != null and storeId == s.id}"></option>
+        </select>
+      </div>
+      <button type="submit">查询</button>
+    </form>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><small>记录数</small><b th:text="${totals.rows}"></b></div>
+    <div class="stat"><small>GMV</small><b th:text="${#numbers.formatDecimal(totals.gmv,1,2)}"></b></div>
+    <div class="stat"><small>订单</small><b th:text="${totals.orders}"></b></div>
+    <div class="stat"><small>退款</small><b th:text="${#numbers.formatDecimal(totals.refund,1,2)}"></b></div>
+    <div class="stat"><small>净额</small><b th:text="${#numbers.formatDecimal(totals.net,1,2)}"></b></div>
+  </div>
+
+  <div class="card">
+    <h2>明细</h2>
+    <table>
+      <thead><tr><th>日期</th><th>员工</th><th>店铺</th><th class="right">GMV</th><th class="right">订单</th><th class="right">退款</th><th class="right">净额</th><th>备注</th></tr></thead>
+      <tbody>
+      <tr th:each="e : ${entries}">
+        <td th:text="${e.date}"></td>
+        <td th:text="${e.employee}"></td>
+        <td th:text="${e.store}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.gmv,1,2)}"></td>
+        <td class="right" th:text="${e.orders}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.refund,1,2)}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(e.net,1,2)}"></td>
+        <td class="muted" th:text="${e.remark}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(entries)}"><td colspan="8" class="muted">没有记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

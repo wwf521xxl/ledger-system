@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>统计店铺账务助手</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:linear-gradient(135deg,#FFF7E8 0%,#FFE8C2 100%);color:#3A2A1A;min-height:100vh;display:flex;align-items:center;justify-content:center}
+    .card{width:min(560px,92vw);background:rgba(255,255,255,.92);border:1px solid rgba(246,166,35,.35);border-radius:20px;padding:30px 32px 26px;box-shadow:0 24px 60px rgba(122,72,18,.18);backdrop-filter:blur(10px)}
+    .brand{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    .brand img{width:76px;height:76px;border-radius:18px;object-fit:cover;box-shadow:0 8px 18px rgba(246,166,35,.28)}
+    h1{font-size:24px;line-height:1.25;margin:0;letter-spacing:.5px}
+    .sub{font-size:12px;color:#8A6A45;margin-top:5px}
+    label{display:block;font-size:12px;color:#6B4F2E;margin:18px 0 7px;font-weight:600}
+    input{width:100%;height:44px;border:1px solid #E5C99C;border-radius:11px;padding:0 13px;font:inherit;font-size:14px;background:#fff;outline:none}
+    input:focus{border-color:#F6A623;box-shadow:0 0 0 3px rgba(246,166,35,.15)}
+    .hint{font-size:11px;color:#8A6A45;line-height:1.7;margin-top:8px;background:#FFF8EC;border-radius:9px;padding:9px 11px}
+    .actions{display:flex;gap:10px;margin-top:18px}
+    button{height:42px;border:0;border-radius:11px;padding:0 17px;font:inherit;font-size:13px;cursor:pointer}
+    .primary{background:#F6A623;color:#3A2A1A;font-weight:600;flex:1}
+    .primary:hover{background:#F09A16}
+    .ghost{background:#fff;border:1px solid #E5C99C;color:#6B4F2E}
+    #status{display:none;margin-top:14px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.6}
+    #status.ok{display:block;background:#ECFDF3;color:#027A48;border:1px solid #A6F4C5}
+    #status.err{display:block;background:#FEF3F2;color:#B42318;border:1px solid #FECDCA}
+    #status.wait{display:block;background:#FFF8EC;color:#8A6A45;border:1px solid #F5D9A8}
+    .foot{margin-top:16px;font-size:10px;color:#A38A6C;text-align:center}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <img src="logo.png" alt="噜噜">
+      <div>
+        <h1>统计店铺账务助手</h1>
+        <div class="sub">桌面客户端 · 连接主机后使用</div>
+      </div>
+    </div>
+
+    <label>服务器地址</label>
+    <input id="serverUrl" placeholder="例如：http://192.168.116.26:8080" autocomplete="off">
+    <div class="hint">
+      员工/管理员：<b>http://192.168.116.26:8080</b><br>
+      老板：<b>http://192.168.0.113:8080</b><br>
+      只填 IP 和端口，不要带 /login。
+    </div>
+
+    <div class="actions">
+      <button class="ghost" id="testBtn">测试连接</button>
+      <button class="primary" id="openBtn">保存并进入</button>
+    </div>
+    <div id="status"></div>
+    <div class="foot">登录后按角色进入：老板看板 / 管理工作台 / 员工上传</div>
+  </div>
+  <script src="setup.js"></script>
+</body>
+</html>

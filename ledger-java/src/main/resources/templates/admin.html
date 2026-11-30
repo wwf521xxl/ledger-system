@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管理工作台 · 账务系统</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .top b{font-size:14px}.top span{font-size:11px;color:#667085}
+    .wrap{max-width:1180px;margin:20px auto;padding:0 16px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+    .stat{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px}
+    .stat .k{font-size:11px;color:#667085}.stat .v{font-size:22px;font-weight:600;margin-top:4px}.stat .s{font-size:10px;color:#98a2b3;margin-top:2px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
+    th{color:#667085;background:#f9fafb}
+    button{height:30px;border:0;border-radius:7px;background:#111827;color:#fff;padding:0 10px;font:inherit;cursor:pointer}
+    button.reject{background:#b42318}
+    input[type=text]{height:28px;border:1px solid #d0d5dd;border-radius:7px;padding:0 7px;font:inherit;width:150px}
+    .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
+    .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
+    .muted{color:#98a2b3}
+    .logout{font-size:11px;color:#667085}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+    .subcard{border:1px solid #eaecf0;border-radius:10px;padding:11px;background:#fff}
+    .subhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+    .subhead b{font-size:12px}
+    .badge{font-size:10px;padding:2px 7px;border-radius:999px;background:#fef3f2;color:#b42318;font-weight:600}
+    .missing-wrap{display:flex;flex-wrap:wrap;gap:6px;max-height:190px;overflow:auto;padding:2px}
+    .missing{font-size:11px;line-height:1;padding:6px 9px;border-radius:999px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;white-space:nowrap}
+    .all-ok{font-size:11px;padding:8px 10px;border-radius:8px;background:#ecfdf3;color:#027a48}
+    @media(max-width:760px){.stats{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}}
+    .anomaly-stats{grid-template-columns:repeat(3,1fr);margin-bottom:0}
+    @media(max-width:760px){.anomaly-stats{grid-template-columns:1fr 1fr}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>管理工作台</b> <span>· 员工上传自动入库，管理员查看记录</span></div>
+  <div><span th:text="${username}">admin</span>
+    <a href="/admin/performance" style="font-size:11px;margin-left:12px">员工业绩</a>
+    <a href="/admin/users" style="font-size:11px;margin-left:12px">员工账号</a>
+    <a href="/admin/stores" style="font-size:11px;margin-left:12px">店铺管理</a>
+    <a href="/admin/audit" style="font-size:11px;margin-left:12px">审计日志</a>
+  <a href="/admin/ops" style="font-size:11px;margin-left:12px">系统监控</a>
+    <a href="/boss" style="font-size:11px;margin-left:12px">经营看板</a>
+    <form th:action="@{/logout}" method="post" style="display:inline">
+      <button class="logout" style="background:none;color:#667085;height:auto;padding:0 0 0 10px">退出</button>
+    </form>
+  </div>
+</div>
+<div class="wrap">
+  <div class="msg err" th:if="${error}" th:text="${error}"></div>
+  <div class="msg ok" th:if="${ok}" th:text="${ok}"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">处理中</div><div class="v" th:text="${pendingCount}">0</div></div>
+    <div class="stat"><div class="k">已通过</div><div class="v" th:text="${approvedCount}">0</div></div>
+    <div class="stat"><div class="k">流水条数</div><div class="v" th:text="${flowCount}">0</div></div>
+    <div class="stat"><div class="k">最新月 GMV</div><div class="v" th:text="${#numbers.formatDecimal(latestGmv, 1, 2)}">0.00</div><div class="s" th:text="${latestMonth}">—</div></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">经营异常工作台</h2>
+      <span class="muted" th:text="'最新月 ' + ${latestMonth}"></span>
+    </div>
+    <div class="stats anomaly-stats" style="margin-top:10px">
+      <div class="stat">
+        <div class="k">今日上传成功率</div>
+        <div class="v" th:text="${todaySuccessRate}">—</div>
+        <div class="s" th:text="'成功 ' + ${todayOk} + ' / 已处理 ' + ${todayTotal}"></div>
+      </div>
+      <div class="stat">
+        <div class="k">失败批次</div>
+        <div class="v" th:text="${failedTotal}">0</div>
+        <div class="s"><a href="/admin?status=REJECTED">查看失败</a></div>
+      </div>
+      <div class="stat">
+        <div class="k">缺数店铺</div>
+        <div class="v" th:text="${#lists.size(missingStores)}">0</div>
+        <div class="s">最新月未上传</div>
+      </div>
+      <div class="stat">
+        <div class="k">重复订单</div>
+        <div class="v" th:text="${duplicateOrders}">0</div>
+        <div class="s">同店同类型同金额重复</div>
+      </div>
+      <div class="stat">
+        <div class="k">退款异常</div>
+        <div class="v" th:text="${refundAnomalies}">0</div>
+        <div class="s">退款率 &gt; 10% 的店铺</div>
+      </div>
+      <div class="stat">
+        <div class="k">未处理撤回</div>
+        <div class="v" th:text="${pendingRevokeCount}">0</div>
+        <div class="s">自助撤回即时生效</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0">异常处理</h2>
+      <a href="/admin/audit" style="font-size:11px">查看全部审计</a>
+    </div>
+    <div class="stats" style="margin-top:10px;margin-bottom:0">
+      <div class="stat"><div class="k">处理中</div><div class="v" th:text="${processingCount}">0</div></div>
+      <div class="stat"><div class="k">失败批次</div><div class="v" th:text="${#lists.size(failedBatches)}">0</div></div>
+      <div class="stat"><div class="k">最新月缺数店铺</div><div class="v" th:text="${#lists.size(missingStores)}">0</div></div>
+      <div class="stat"><div class="k">最新月</div><div class="v" th:text="${latestMonth}">—</div></div>
+    </div>
+    <div class="split">
+      <div class="subcard">
+        <div class="subhead"><b>失败批次</b><span class="badge" th:text="${#lists.size(failedBatches)}">0</span></div>
+        <table><thead><tr><th>批次</th><th>店铺</th><th>月份</th><th>原因</th></tr></thead><tbody>
+          <tr th:each="b : ${failedBatches}">
+            <td><a th:href="@{'/admin/batches/' + ${b.id}}" th:text="${b.id}"></a></td>
+            <td th:text="${b.store.name}"></td><td th:text="${b.month}"></td><td th:text="${b.rejectReason}"></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(failedBatches)}"><td colspan="4" class="muted">没有失败批次</td></tr>
+        </tbody></table>
+      </div>
+      <div class="subcard">
+        <div class="subhead">
+          <b>最新月缺数店铺</b>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="badge" th:text="${#lists.size(missingStores)}">0</span>
+            <button type="button" id="copyMissing" th:disabled="${#lists.isEmpty(missingStores)}"
+                    style="height:24px;font-size:10px;background:#fff;color:#667085;border:1px solid #d0d5dd;padding:0 7px">复制名单</button>
+          </div>
+        </div>
+        <div th:if="${#lists.isEmpty(missingStores)}" class="all-ok">本月全部店铺都已上传</div>
+        <div th:unless="${#lists.isEmpty(missingStores)}" class="missing-wrap">
+          <span th:each="name : ${missingStores}" class="missing" th:text="${name}"></span>
+        </div>
+      </div>
+    </div>
+    <h3 style="font-size:12px;margin:12px 0 6px">最近审计</h3>
+    <table><thead><tr><th>时间</th><th>员工</th><th>动作</th><th>对象</th></tr></thead><tbody>
+      <tr th:each="a : ${recentAudits}"><td th:text="${a.created}"></td><td th:text="${a.username}"></td><td th:text="${a.action}"></td><td th:text="${a.target}"></td></tr>
+      <tr th:if="${#lists.isEmpty(recentAudits)}"><td colspan="4" class="muted">没有记录</td></tr>
+    </tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>处理中批次（自动入库）</h2>
+    <table>
+      <thead><tr><th>批次</th><th>上传人</th><th>店铺</th><th>月份</th><th>文件</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr th:each="b : ${pending}">
+        <td><a th:href="@{'/admin/batches/' + ${b.id}}" th:text="${b.id}"></a></td>
+        <td th:text="${b.uploader.displayLabel}"></td>
+        <td th:text="${b.store.name}"></td>
+        <td th:text="${b.month}"></td>
+        <td th:text="${b.storedDir}"></td>
+        <td><a th:href="@{'/admin/batches/' + ${b.id}}">详情</a></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(pending)}"><td colspan="6" class="muted">没有待审核批次</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>批次筛选</h2>
+    <form method="get" action="/admin" style="display:flex;gap:7px;flex-wrap:wrap;align-items:end">
+      <div><label style="font-size:10px;color:#667085;display:block;margin-bottom:3px">员工</label>
+        <select name="employeeId" style="height:31px;border:1px solid #d0d5dd;border-radius:7px;font-size:11px;padding:0 7px">
+          <option value="">全部员工</option>
+          <option th:each="u : ${employees}" th:value="${u.id}" th:text="${u.displayLabel}"
+                  th:selected="${filterEmployeeId != null and filterEmployeeId == u.id}"></option>
+        </select>
+      </div>
+      <div><label style="font-size:10px;color:#667085;display:block;margin-bottom:3px">店铺</label>
+        <select name="storeId" style="height:31px;border:1px solid #d0d5dd;border-radius:7px;font-size:11px;padding:0 7px">
+          <option value="">全部店铺</option>
+          <option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"
+                  th:selected="${filterStoreId != null and filterStoreId == s.id}"></option>
+        </select>
+      </div>
+      <div><label style="font-size:10px;color:#667085;display:block;margin-bottom:3px">月份</label>
+        <input type="month" name="month" th:value="${filterMonth}" style="height:31px;border:1px solid #d0d5dd;border-radius:7px;font-size:11px;padding:0 7px">
+      </div>
+      <div><label style="font-size:10px;color:#667085;display:block;margin-bottom:3px">状态</label>
+        <select name="status" style="height:31px;border:1px solid #d0d5dd;border-radius:7px;font-size:11px;padding:0 7px">
+          <option value="">全部状态</option>
+          <option value="PENDING" th:selected="${filterStatus == 'PENDING'}">PENDING</option>
+          <option value="PARSING" th:selected="${filterStatus == 'PARSING'}">PARSING</option>
+          <option value="APPROVED" th:selected="${filterStatus == 'APPROVED'}">APPROVED</option>
+          <option value="REJECTED" th:selected="${filterStatus == 'REJECTED'}">REJECTED</option>
+          <option value="CONFLICT" th:selected="${filterStatus == 'CONFLICT'}">CONFLICT</option>
+          <option value="REPLACED" th:selected="${filterStatus == 'REPLACED'}">REPLACED</option>
+          <option value="REVOKED" th:selected="${filterStatus == 'REVOKED'}">REVOKED</option>
+        </select>
+      </div>
+      <button type="submit">筛选</button>
+      <a href="/admin" style="font-size:11px;align-self:center">清空</a>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">最近批次</h2>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label style="font-size:10px;color:#667085;display:flex;align-items:center;gap:4px">
+          <input type="checkbox" id="selectAllAdmin" style="height:auto"> 全选可撤销
+        </label>
+        <button type="submit" form="bulkAdminForm"
+                onclick="return confirm('确认批量撤销选中的批次？会删除流水和源文件。');"
+                style="height:28px;font-size:10px;background:#b42318">批量撤销选中</button>
+      </div>
+    </div>
+    <form id="bulkAdminForm" method="post" th:action="@{/admin/batches/bulk-revoke}" style="display:none">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    </form>
+    <table>
+      <thead><tr><th style="width:28px"></th><th>批次</th><th>上传人</th><th>店铺</th><th>月份</th><th>状态</th><th>行数</th><th>错误</th></tr></thead>
+      <tbody>
+      <tr th:each="b : ${recent}">
+        <td><input type="checkbox" class="bulkAdminCheck" form="bulkAdminForm" name="batchIds"
+                   th:if="${b.status.name() == 'APPROVED'}" th:value="${b.id}" style="height:auto"></td>
+        <td><a th:href="@{'/admin/batches/' + ${b.id}}" th:text="${b.id}"></a></td>
+        <td th:text="${b.uploader.displayLabel}"></td>
+        <td th:text="${b.store.name}"></td>
+        <td th:text="${b.month}"></td>
+        <td th:text="${b.status}"></td>
+        <td th:text="${b.rows}"></td>
+        <td th:text="${b.errors}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(recent)}"><td colspan="8" class="muted">没有批次</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<script th:inline="javascript">
+const missingStores = /*[[${missingStores}]]*/ [];
+const copyMissing = document.getElementById('copyMissing');
+if(copyMissing){
+  copyMissing.addEventListener('click', async () => {
+    const text = missingStores.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      copyMissing.textContent = '已复制';
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+      copyMissing.textContent = '已复制';
+    }
+    setTimeout(() => copyMissing.textContent = '复制名单', 1500);
+  });
+}
+const selectAllAdmin = document.getElementById('selectAllAdmin');
+if(selectAllAdmin){
+  selectAllAdmin.addEventListener('change', () => {
+    document.querySelectorAll('.bulkAdminCheck').forEach(c => { c.checked = selectAllAdmin.checked; });
+  });
+}
+</script>
+</body>
+</html>

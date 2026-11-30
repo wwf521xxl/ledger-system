@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>员工批量上传 · 账务系统</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .top b{font-size:14px}.top span{font-size:11px;color:#667085}
+    .wrap{max-width:1000px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 10px}
+    .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
+    .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
+    .muted{color:#98a2b3}
+    input,select{height:34px;border:1px solid #d0d5dd;border-radius:8px;padding:0 9px;font:inherit;font-size:11px;box-sizing:border-box}
+    input[type=file]{height:auto;padding:9px;width:100%}
+    button{height:34px;border:0;border-radius:8px;background:#111827;color:#fff;padding:0 14px;font:inherit;cursor:pointer}
+    button:disabled{opacity:.45;cursor:default}
+    button.ghost{background:#fff;color:#344054;border:1px solid #d0d5dd}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:middle}
+    th{color:#667085;background:#f9fafb}
+    .right{text-align:right}.neg{color:#b42318}.oktext{color:#027a48}
+    .hint{font-size:10px;line-height:1.7;color:#667085;background:#f9fafb;border-radius:8px;padding:9px;margin-top:8px}
+    .groupbox{border:1px solid #eaecf0;border-radius:9px;padding:9px;margin-top:8px}
+    a{color:#175CD3;text-decoration:none}
+    .logout{background:none;color:#667085;height:auto;padding:0 0 0 10px}
+    @media(max-width:700px){.wrap{padding:0 10px}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>员工批量上传</b> <span>· 十几个店铺一次上传</span></div>
+  <div><span th:text="${username}">员工</span>
+    <a th:href="@{/performance}" style="font-size:11px;color:#175CD3;text-decoration:none;margin-left:12px">每日业绩</a>
+    <form th:action="@{/logout}" method="post" style="display:inline">
+      <button class="logout" type="submit">退出</button>
+    </form>
+  </div>
+</div>
+<div class="wrap">
+  <div class="msg err" th:if="${error}" th:text="${error}"></div>
+  <div class="msg ok" th:if="${ok}" th:text="${ok}"></div>
+  <div class="msg ok" th:if="${latest != null and latest.status.name() == 'APPROVED'}">
+    最近批次 #<span th:text="${latest.id}"></span> 已入库：解析 <span th:text="${latest.rows}"></span> 行，入库 <span th:text="${latest.insertedRows}"></span> 行，重复 <span th:text="${latest.duplicateRows}"></span> 行。
+  </div>
+  <div class="msg err" th:if="${latest != null and (latest.status.name() == 'REJECTED' or latest.status.name() == 'CONFLICT')}">
+    最近批次 #<span th:text="${latest.id}"></span> 失败：<span th:text="${latest.rejectReason}"></span>
+    <div style="margin-top:5px;line-height:1.7;font-size:11px">
+      处理建议：检查文件名/文件夹名是否有店铺、数据日期月份是否一致、ZIP 内是否为 CSV/XLSX/XLS；
+      修正后重新上传。失败批次不会入库，不需要撤回。
+    </div>
+    <a th:href="@{'/upload/batches/' + ${latest.id}}" style="margin-left:2px">查看失败明细</a>
+  </div>
+  <div class="msg err" th:if="${failedCount > 0}" th:text="'你有 ' + ${failedCount} + ' 个失败/冲突批次，请在下方“我的上传”里处理。'"></div>
+
+  <div class="card">
+    <h2>一次上传十几个店铺</h2>
+    <form id="autoForm" th:action="@{/upload/auto}" method="post" enctype="multipart/form-data">
+      <input id="autoFiles" name="files" type="file" multiple accept=".zip,.csv,.xlsx,.xls" required>
+      <div id="autoFileInfo" class="muted" style="font-size:10px;margin-top:5px"></div>
+      <input type="hidden" id="autoMappingJson" name="mapping" value="{}">
+      <div style="margin-top:9px">
+        <button type="button" id="autoPreviewBtn" class="ghost">识别店铺并预览</button>
+        <button type="submit" id="autoImportBtn" disabled>确认分包入库</button>
+      </div>
+    </form>
+    <div class="hint">
+      <b>推荐文件命名：</b>一个 ZIP 通常就是一个店铺，ZIP 文件名写店铺名；例如：<br>
+      <b>曾厨定制广告.zip</b>、<b>晨晨服饰店.zip</b>；ZIP 内放 CSV/XLSX/XLS 明细。<br>
+      也可以直接选 CSV/XLSX 文件，文件名带店铺名；十天一个文件也可以，系统会自动识别上旬/中旬/下旬并追加。
+    </div>
+    <div id="autoPreview" class="msg" style="display:none;margin-top:10px"></div>
+    <div id="autoMapping" style="margin-top:8px"></div>
+    <select id="autoStoreTemplate" style="display:none">
+      <option value="">请选择店铺</option>
+      <option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">我的上传</h2>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label style="font-size:10px;color:#667085;display:flex;align-items:center;gap:4px">
+          <input type="checkbox" id="selectAllMine" style="height:auto"> 全选可撤回
+        </label>
+        <button type="submit" form="bulkMineForm"
+                onclick="return confirm('确认批量撤回选中的批次？会删除流水和源文件。');"
+                style="height:28px;font-size:10px;background:#b42318">批量撤回选中</button>
+      </div>
+    </div>
+    <form id="bulkMineForm" method="post" th:action="@{/upload/batches/bulk-revoke}" style="display:none">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    </form>
+    <table>
+      <thead><tr><th style="width:28px"></th><th>批次</th><th>店铺</th><th>月份</th><th>状态</th><th>解析/入库/重复</th><th>原因</th><th>提交时间</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr th:each="b : ${mine}" th:attr="data-status=${b.status}">
+        <td><input type="checkbox" class="bulkMineCheck" form="bulkMineForm" name="batchIds"
+                   th:if="${revocable.contains(b.id)}" th:value="${b.id}" style="height:auto"></td>
+        <td th:text="${b.id}"></td>
+        <td th:text="${b.store.name}"></td>
+        <td th:text="${b.month}"></td>
+        <td th:text="${b.status}"></td>
+        <td th:text="${b.rows} + ' / ' + ${b.insertedRows} + ' / ' + ${b.duplicateRows}"></td>
+        <td class="muted" th:text="${b.rejectReason}"></td>
+        <td th:text="${#temporals.format(b.createdAt, 'MM-dd HH:mm')}"></td>
+        <td>
+          <a th:href="@{'/upload/batches/' + ${b.id}}">详情</a>
+          <form th:if="${b.status.name() == 'REJECTED' or b.status.name() == 'CONFLICT'}"
+                method="post" th:action="@{'/upload/batches/' + ${b.id} + '/retry'}" style="display:inline">
+            <button type="submit" style="height:24px;padding:0 7px;font-size:10px">重试</button>
+          </form>
+          <form th:if="${revocable.contains(b.id)}"
+                method="post" th:action="@{'/upload/batches/' + ${b.id} + '/revoke'}"
+                onsubmit="return confirm('确认撤回这个批次？会删除已入库流水和源文件，需要重新上传。');"
+                style="display:inline">
+            <button type="submit" style="height:24px;padding:0 7px;font-size:10px;background:#b42318">撤回并删除文件</button>
+          </form>
+        </td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(mine)}"><td colspan="9" class="muted">还没有上传记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const money = n => Number(n || 0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const autoFiles = $('autoFiles');
+const autoForm = $('autoForm');
+const autoPreview = $('autoPreview');
+const autoMapping = $('autoMapping');
+const autoMappingJson = $('autoMappingJson');
+const autoImportBtn = $('autoImportBtn');
+const autoFileInfo = $('autoFileInfo');
+let autoData = null;
+
+function storeOptions(selectedId, includeBlank){
+  const tpl = $('autoStoreTemplate');
+  return [...tpl.options]
+    .filter(o => includeBlank || o.value)
+    .map(o => `<option value="${esc(o.value)}" ${String(o.value) === String(selectedId) ? 'selected' : ''}>${esc(o.text)}</option>`)
+    .join('');
+}
+
+function groupStoreSelect(index, selectedId){
+  return `<select class="groupStore" data-index="${index}" onchange="updateAutoImport()" style="min-width:150px;height:28px;font-size:11px">${storeOptions(selectedId, false)}</select>`;
+}
+
+autoFiles.addEventListener('change', () => {
+  autoData = null;
+  autoPreview.style.display = 'none';
+  autoMapping.innerHTML = '';
+  autoImportBtn.disabled = true;
+  const files = autoFiles.files;
+  if(!files || !files.length){ autoFileInfo.textContent = ''; return; }
+  let total = 0; for(const f of files) total += f.size;
+  autoFileInfo.textContent = `已选 ${files.length} 个文件，共 ${(total/1024/1024).toFixed(2)} MB`;
+});
+
+$('autoPreviewBtn').addEventListener('click', async () => {
+  if(!autoFiles.files.length){ alert('先选择文件或 ZIP'); return; }
+  autoData = null;
+  autoPreview.style.display = 'block';
+  autoPreview.className = 'msg';
+  autoPreview.textContent = '正在识别店铺、月份和旬…';
+  autoImportBtn.disabled = true;
+  const fd = new FormData();
+  for(const f of autoFiles.files) fd.append('files', f);
+  try{
+    const r = await fetch('/api/upload/auto/preview', {method:'POST', body:fd});
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    autoData = d;
+    const errs = (d.errors || []).map(esc);
+    const warns = (d.warnings || []).map(esc);
+    const uploaded = (d.uploaded || []).map(esc);
+    const empty = !(d.groups || []).length && !(d.unknowns || []).length && !errs.length;
+    const groups = (d.groups || []).map((g, i) =>
+      `<tr><td>${groupStoreSelect(i, g.storeId)}</td><td>${esc(g.month)}</td><td>${esc((g.periods || []).join('、'))}</td>`
+      + `<td>${g.existingBatchId ? `<span style="color:#b42318">已有 #${g.existingBatchId}（${g.existingRows} 行）</span><br><span class="muted">默认追加</span>` : '<span class="muted">无</span>'}</td>`
+      + `<td class="right">${g.rows}</td><td class="right">${money(g.income)}</td><td class="right">${money(g.expense)}</td></tr>`).join('');
+    autoPreview.className = 'msg ' + ((errs.length || (d.unknowns || []).length || empty || warns.length) ? 'err' : 'ok');
+    autoPreview.innerHTML = `服务器收到 <b>${d.received || 0}</b> 个文件`
+      + (uploaded.length ? `：${uploaded.slice(0, 10).join('、')}` : '')
+      + `<br>识别到 <b>${(d.groups || []).length}</b> 个店铺批次`
+      + ((d.unknowns || []).length ? `，<b>${d.unknowns.length}</b> 个需要人工映射` : '')
+      + (groups ? `<table style="margin-top:7px"><thead><tr><th>识别店铺（可修改）</th><th>月份</th><th>旬</th><th>已有数据</th><th class="right">行数</th><th class="right">收入</th><th class="right">支出</th></tr></thead><tbody>${groups}</tbody></table>
+        <div class="muted" style="font-size:10px;margin-top:5px">文件名认错店时，直接在这里改；确认前不会入库。</div>` : '')
+      + (empty ? '<br>没有识别到任何店铺/行：请确认文件是 .csv 或 .xlsx，不是空文件，且文件名/文件夹名包含店铺名。' : '')
+      + (warns.length ? `<br>提示（不影响继续入库）：<br>${warns.slice(0, 10).join('<br>')}` : '')
+      + (errs.length ? `<br>文件/表头检查失败：<br>${errs.slice(0, 10).join('<br>')}` : '');
+    autoMapping.innerHTML = '';
+    (d.unknowns || []).forEach((u, i) => {
+      const box = document.createElement('div');
+      box.className = 'groupbox';
+      const label = document.createElement('div');
+      label.style.cssText = 'font-size:11px;margin-bottom:5px';
+      label.textContent = `未识别：${u.label}（${u.rows} 行）`;
+      const sel = $('autoStoreTemplate').cloneNode(true);
+      sel.id = 'autoMap_' + i;
+      sel.dataset.label = u.label;
+      sel.style.display = '';
+      sel.onchange = updateAutoImport;
+      box.appendChild(label); box.appendChild(sel);
+      autoMapping.appendChild(box);
+    });
+    updateAutoImport();
+  }catch(e){
+    autoPreview.className = 'msg err';
+    autoPreview.textContent = '识别失败：' + e.message;
+    autoData = null;
+    autoImportBtn.disabled = true;
+  }
+});
+
+function updateAutoImport(){
+  if(!autoData){ autoImportBtn.disabled = true; return; }
+  const selects = [...autoMapping.querySelectorAll('select')];
+  const groupSelects = [...autoPreview.querySelectorAll('.groupStore')];
+  autoImportBtn.disabled = !(autoData.groups || []).length
+    || (autoData.errors || []).length > 0
+    || selects.some(s => !s.value)
+    || groupSelects.some(s => !s.value);
+}
+
+autoForm.addEventListener('submit', e => {
+  if(!autoData){ e.preventDefault(); alert('先点“识别店铺并预览”'); return; }
+  const errors = autoData.errors || [];
+  if(errors.length){ e.preventDefault(); alert('预览还有错误，请修正文件后重新识别'); return; }
+  const mapping = {};
+  for(const s of autoMapping.querySelectorAll('select')) if(s.value) mapping[s.dataset.label] = Number(s.value);
+  // 已识别店铺也允许在确认前改到正确店铺：按该组的源文件逐一覆盖。
+  for(const s of autoPreview.querySelectorAll('.groupStore')){
+    if(!s.value) continue;
+    const g = (autoData.groups || [])[Number(s.dataset.index)];
+    if(!g) continue;
+    if(Number(s.value) !== Number(g.storeId)){
+      for(const label of (g.labels || [])) mapping[label] = Number(s.value);
+    }
+  }
+  const unknowns = autoData.unknowns || [];
+  if(Object.keys(mapping).length < unknowns.length){ e.preventDefault(); alert('还有未识别店铺没有选择'); return; }
+  autoMappingJson.value = JSON.stringify(mapping);
+});
+
+if([...document.querySelectorAll('tr[data-status]')].some(tr => tr.dataset.status === 'PENDING' || tr.dataset.status === 'PARSING')){
+  setTimeout(() => location.reload(), 5000);
+}
+
+const selectAllMine = document.getElementById('selectAllMine');
+if(selectAllMine){
+  selectAllMine.addEventListener('change', () => {
+    document.querySelectorAll('.bulkMineCheck').forEach(c => { c.checked = selectAllMine.checked; });
+  });
+}
+</script>
+</body>
+</html>

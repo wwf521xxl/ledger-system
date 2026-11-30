@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>批次详情 · 账务系统</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .wrap{max-width:1180px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px} h3{font-size:12px;margin:14px 0 8px}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
+    th{color:#667085;background:#f9fafb}
+    .muted{color:#98a2b3}.right{text-align:right}.neg{color:#b42318}.ok{color:#027a48}
+    .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+    .kpi{border:1px solid #eaecf0;border-radius:9px;padding:9px}.kpi .k{font-size:10px;color:#667085}.kpi .v{font-size:16px;font-weight:600;margin-top:3px}
+    pre{white-space:pre-wrap;background:#f9fafb;border:1px solid #eaecf0;border-radius:8px;padding:10px;font-size:10px;max-height:280px;overflow:auto}
+    a{color:#175CD3;text-decoration:none}
+    @media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+<div class="top">
+  <div><b>批次详情</b> <span>· 自动入库</span></div>
+  <div><a href="/admin">返回管理员</a> <a href="/boss" style="margin-left:12px">老板页</a></div>
+</div>
+<div class="wrap">
+  <div th:if="${error}" style="background:#fef3f2;color:#b42318;border-radius:8px;padding:9px 11px;margin-bottom:10px" th:text="${error}"></div>
+  <div th:if="${ok}" style="background:#ecfdf3;color:#027a48;border-radius:8px;padding:9px 11px;margin-bottom:10px" th:text="${ok}"></div>
+  <div class="card">
+    <h2>批次 #<span th:text="${batch.id}"></span></h2>
+    <div class="kpis">
+      <div class="kpi"><div class="k">店铺</div><div class="v" th:text="${batch.store.name}"></div></div>
+      <div class="kpi"><div class="k">月份</div><div class="v" th:text="${batch.month}"></div></div>
+      <div class="kpi"><div class="k">上传人</div><div class="v" th:text="${batch.uploader.displayLabel}"></div></div>
+      <div class="kpi"><div class="k">状态</div><div class="v" th:text="${batch.status}"></div></div>
+      <div class="kpi"><div class="k">提交时间</div><div class="v" th:text="${#temporals.format(batch.createdAt, 'MM-dd HH:mm')}"></div></div>
+      <div class="kpi"><div class="k">解析行数</div><div class="v" th:text="${batch.rows}"></div></div>
+      <div class="kpi"><div class="k">入库行数</div><div class="v ok" th:text="${batch.insertedRows}"></div></div>
+      <div class="kpi"><div class="k">重复行数</div><div class="v neg" th:text="${batch.duplicateRows}"></div></div>
+      <div class="kpi"><div class="k">错误数</div><div class="v neg" th:text="${batch.errors}"></div></div>
+      <div class="kpi"><div class="k">完成时间</div><div class="v" th:text="${batch.reviewedAt == null ? '—' : #temporals.format(batch.reviewedAt, 'MM-dd HH:mm')}"></div></div>
+    </div>
+    <div class="muted" style="margin-top:9px" th:if="${batch.rejectReason}" th:text="'原因：' + ${batch.rejectReason}"></div>
+    <form th:if="${batch.status.name() == 'APPROVED'}" method="post"
+          th:action="@{'/admin/batches/' + ${batch.id} + '/revoke'}"
+          onsubmit="return confirm('确认撤销这个批次？会删除该批次已入库的流水和源文件，仅保留审计记录。');"
+          style="margin-top:12px">
+      <button type="submit" style="background:#b42318;color:#fff;border:0;border-radius:8px;height:34px;padding:0 13px;cursor:pointer">
+        撤销并删除源文件
+      </button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>源文件</h2>
+    <table>
+      <thead><tr><th>文件名</th><th class="right">大小</th><th>SHA256</th><th>操作</th></tr></thead>
+      <tbody>
+      <tr th:each="f : ${files}">
+        <td th:text="${f.filename}"></td>
+        <td class="right" th:text="${#numbers.formatDecimal(f.size / 1024.0, 1, 1)} + ' KB'"></td>
+        <td class="muted" style="font-size:9px" th:text="${f.sha256}"></td>
+        <td><a th:href="@{'/admin/files/' + ${f.id}}">下载</a></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(files)}"><td colspan="4" class="muted">没有文件记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>错误明细</h2>
+    <pre th:if="${not #lists.isEmpty(errorLines)}"><div th:each="line : ${errorLines}" th:text="${line}"></div></pre>
+    <div class="muted" th:if="${#lists.isEmpty(errorLines)}">没有错误。</div>
+    <div class="muted" style="margin-top:8px;line-height:1.8">
+      常见处理：文件名/文件夹名补店铺名；文件名月份与数据月份保持一致；ZIP 内放 CSV/XLSX/XLS；
+      修正后重新上传。失败批次没有入库，不需要撤销。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>同店同月旧批次</h2>
+    <table>
+      <thead><tr><th>批次</th><th>状态</th><th>上传人</th><th>解析</th><th>入库</th><th>重复</th><th>时间</th></tr></thead>
+      <tbody>
+      <tr th:each="b : ${oldBatches}">
+        <td><a th:href="@{'/admin/batches/' + ${b.id}}" th:text="${b.id}"></a></td>
+        <td th:text="${b.status}"></td>
+        <td th:text="${b.uploader.displayLabel}"></td>
+        <td th:text="${b.rows}"></td><td th:text="${b.insertedRows}"></td><td th:text="${b.duplicateRows}"></td>
+        <td th:text="${#temporals.format(b.createdAt, 'MM-dd HH:mm')}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(oldBatches)}"><td colspan="7" class="muted">没有其他批次</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>操作历史</h2>
+    <table>
+      <thead><tr><th>时间</th><th>操作</th><th>操作人</th><th>详情</th></tr></thead>
+      <tbody>
+      <tr th:each="a : ${audits}">
+        <td th:text="${#temporals.format(a.createdAt, 'MM-dd HH:mm:ss')}"></td>
+        <td th:text="${a.action}"></td>
+        <td th:text="${a.user}"></td>
+        <td th:text="${a.detail}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(audits)}"><td colspan="4" class="muted">没有操作记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

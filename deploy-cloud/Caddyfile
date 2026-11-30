@@ -1,0 +1,24 @@
+# 把 ledger.example.com 换成你自己的域名，放到 /etc/caddy/Caddyfile
+# 证书由 Caddy 自动申请和续期（Let's Encrypt），不需要手工管
+
+ledger.example.com {
+	encode zstd gzip
+
+	# 反向代理到本机的 Spring Boot
+	reverse_proxy 127.0.0.1:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	log {
+		output file /var/log/caddy/ledger.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}

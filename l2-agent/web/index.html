@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>店铺经营问数 Agent</title>
+<style>
+  :root{--bg:#0b1220;--panel:#111a2b;--line:#22304a;--text:#e6edf7;--muted:#8fa3bf;--accent:#5b8cff;--green:#34d399;--amber:#fbbf24;--red:#f87171}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1b2a4a 0%,var(--bg) 55%);color:var(--text);font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 80px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  h1{font-size:20px;margin:0}
+  .tag{font-size:11px;color:#0b1220;background:var(--green);border-radius:999px;padding:2px 9px;font-weight:700}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:20px}
+  .suggest{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .suggest button{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .suggest button:hover{border-color:var(--accent)}
+  .chat{display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;gap:10px}
+  .msg.user{justify-content:flex-end}
+  .bubble{max-width:85%;border-radius:14px;padding:12px 14px;border:1px solid var(--line);background:var(--panel);white-space:pre-wrap;word-break:break-word}
+  .user .bubble{background:#1b2f57;border-color:#2b4a7d}
+  .avatar{width:28px;height:28px;border-radius:8px;background:#1b2f57;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:11px;color:var(--muted)}
+  .badge{border-radius:999px;padding:2px 8px;font-size:10px;border:1px solid var(--line)}
+  .badge.ok{color:var(--green);border-color:#1f6f52;background:#0f2a22}
+  .badge.partial{color:var(--amber);border-color:#7a5a12;background:#2a220f}
+  .badge.err{color:var(--red);border-color:#7a2a2a;background:#2a1212}
+  details{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  summary{cursor:pointer;color:var(--muted);font-size:11px}
+  .step{font-size:11px;color:var(--muted);margin:6px 0;padding-left:10px;border-left:2px solid var(--line)}
+  .step b{color:var(--text)}
+  .inputbar{position:fixed;left:0;right:0;bottom:0;background:rgba(11,18,32,.92);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+  .inputinner{max-width:900px;margin:0 auto;padding:12px 20px;display:flex;gap:10px}
+  input{flex:1;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 13px;font-size:14px;outline:none}
+  input:focus{border-color:var(--accent)}
+  button.send{background:var(--accent);border:0;color:#fff;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
+  button.send:disabled{opacity:.5;cursor:default}
+  .hint{color:var(--muted);font-size:11px;margin-top:8px}
+  .err{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>店铺经营问数 Agent</h1>
+    <span class="tag">L2 · tools + eval</span>
+  </header>
+  <div class="sub">工具算数，模型选工具；覆盖不全必须说明，回答带 trace。</div>
+
+  <div class="suggest" id="suggest"></div>
+  <div class="chat" id="chat"></div>
+  <div class="hint">示例问题根据当前数据库最新周期生成。</div>
+</div>
+
+<div class="inputbar">
+  <div class="inputinner">
+    <input id="q" placeholder="问：中旬哪个店退款率最高？" autocomplete="off">
+    <button class="send" id="send">发送</button>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const SESSION_ID = sessionStorage.getItem('l2_session') ||
+  (crypto.randomUUID ? crypto.randomUUID() : 's' + Date.now());
+sessionStorage.setItem('l2_session', SESSION_ID);
+const input = document.getElementById('q');
+const send = document.getElementById('send');
+const suggest = document.getElementById('suggest');
+
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function add(role, html){
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = `<div class="avatar">${role === 'user' ? '你' : 'AI'}</div><div class="bubble">${html}</div>`;
+  chat.appendChild(div);
+  div.scrollIntoView({behavior:'smooth', block:'end'});
+  return div;
+}
+
+function coverageBadge(cov){
+  if(!cov) return '';
+  const partial = cov.missing > 0;
+  const cls = partial ? 'partial' : 'ok';
+  const text = partial ? `部分数据 ${cov.uploaded}/${cov.total}` : `完整 ${cov.uploaded}/${cov.total}`;
+  return `<span class="badge ${cls}">${text}</span>`;
+}
+
+function traceHtml(trace){
+  if(!trace || !trace.length) return '';
+  const steps = trace.map((s, i) => `
+    <div class="step">
+      <b>${i+1}. ${esc(s.tool)}</b> · ${s.latency_ms ?? 0}ms
+      ${s.error ? `<span class="err"> · ${esc(s.error)}</span>` : ''}
+      <div>${esc(JSON.stringify(s.args || {}))}</div>
+    </div>`).join('');
+  return `<details><summary>查看推理过程（${trace.length} 步）</summary>${steps}</details>`;
+}
+
+async function ask(q){
+  if(!q.trim()) return;
+  add('user', esc(q));
+  input.value = '';
+  send.disabled = true;
+  const loading = add('assistant', '<span class="hint">正在查数…</span>');
+
+  try{
+    const res = await fetch('/api/chat', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({question:q, session_id:SESSION_ID})
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+
+    const cov = data.coverage;
+    const badge = coverageBadge(cov);
+    const meta = `<div class="meta">${badge}
+      <span>${esc(data.status)}</span>
+      <span>${data.latency_ms ?? 0}ms</span>
+      <span>证据：${esc((data.evidence || []).join('、') || '—')}</span>
+    </div>`;
+    loading.querySelector('.bubble').innerHTML =
+      `<div>${esc(data.answer)}</div>${meta}${traceHtml(data.trace)}`;
+  }catch(e){
+    loading.querySelector('.bubble').innerHTML = `<span class="err">请求失败：${esc(e.message)}</span>`;
+  }finally{
+    send.disabled = false;
+    input.focus();
+  }
+}
+
+send.addEventListener('click', () => ask(input.value));
+input.addEventListener('keydown', e => { if(e.key === 'Enter') ask(input.value); });
+
+fetch('/api/questions').then(r => r.json()).then(d => {
+  (d.questions || []).forEach(q => {
+    const b = document.createElement('button');
+    b.textContent = q;
+    b.addEventListener('click', () => ask(q));
+    suggest.appendChild(b);
+  });
+});
+</script>
+</body>
+</html>

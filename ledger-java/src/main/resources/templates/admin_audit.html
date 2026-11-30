@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>审计日志 · 管理工作台</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;background:#f5f6f8;margin:0;color:#101828}
+    .top{background:#fff;border-bottom:1px solid #e5e7eb;padding:12px 22px;display:flex;justify-content:space-between;align-items:center}
+    .wrap{max-width:1180px;margin:20px auto;padding:0 16px}
+    .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:14px}
+    h2{font-size:14px;margin:0 0 12px}
+    form.filters{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    input,select{height:31px;border:1px solid #d0d5dd;border-radius:7px;padding:0 8px;font:inherit;font-size:11px}
+    button{height:31px;border:0;border-radius:7px;background:#111827;color:#fff;padding:0 11px;font:inherit;cursor:pointer}
+    table{width:100%;border-collapse:collapse;font-size:11px}
+    th,td{padding:7px 8px;border-bottom:1px solid #eaecf0;text-align:left;vertical-align:top}
+    th{color:#667085;background:#f9fafb}
+    .muted{color:#98a2b3}
+    a{color:#175CD3;text-decoration:none}
+  </style>
+</head>
+<body>
+<div class="top"><div><b>管理工作台</b> <span>· 审计日志</span></div><div><a href="/admin">批次管理</a><a href="/admin/users" style="margin-left:14px">员工账号</a><a href="/boss" style="margin-left:14px">经营看板</a></div></div>
+<div class="wrap">
+  <div class="card">
+    <h2>筛选</h2>
+    <form class="filters" method="get" th:action="@{/admin/audit}">
+      <select name="user">
+        <option value="">全部员工</option>
+        <option th:each="u : ${users}" th:value="${u}" th:text="${u}" th:selected="${u == user}"></option>
+      </select>
+      <select name="action">
+        <option value="">全部动作</option>
+        <option th:each="a : ${actions}" th:value="${a}" th:text="${a}" th:selected="${a == action}"></option>
+      </select>
+      <input type="date" name="from" th:value="${from}">
+      <input type="date" name="to" th:value="${to}">
+      <button type="submit">查询</button>
+      <a th:href="@{/admin/audit/export(user=${user},action=${action},from=${from},to=${to})}">导出 CSV</a>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>记录（<span th:text="${#lists.size(rows)}"></span>）</h2>
+    <table>
+      <thead><tr><th>时间</th><th>操作人</th><th>上传人</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
+      <tbody>
+      <tr th:each="r : ${rows}">
+        <td th:text="${r.created}"></td>
+        <td th:text="${r.username}"></td>
+        <td th:text="${r.uploader}"></td>
+        <td th:text="${r.action}"></td>
+        <td th:text="${r.target}"></td>
+        <td th:text="${r.detail}"></td>
+        <td th:text="${r.ip}"></td>
+      </tr>
+      <tr th:if="${#lists.isEmpty(rows)}"><td colspan="7" class="muted">没有记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
