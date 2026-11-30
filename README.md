@@ -35,6 +35,18 @@
 | 客户端 | Thymeleaf Web + Electron 31 桌面客户端 |
 | 部署 | Windows 服务 / Linux systemd + Nginx/Caddy |
 
+## 架构
+
+```mermaid
+flowchart LR
+    E[员工端<br/>批量上传 ZIP/CSV/XLSX] --> J[Spring Boot<br/>解析 / 批次 / 权限 / 审计]
+    A[管理员<br/>批次 / 缺数 / 撤销] --> J
+    B[老板端<br/>只读看板 / 流水明细] --> J
+    J -->|JPA / Flyway| P[(PostgreSQL 18)]
+    J -->|只读查询工具| L[Python L2 Agent]
+    L --> P
+```
+
 ## 我负责的部分
 
 - **业务建模**：把“店铺、月份、旬、批次、文件、流水、个人业绩”拆成清晰的数据模型；
