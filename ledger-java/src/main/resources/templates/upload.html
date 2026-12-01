@@ -14,6 +14,10 @@
     .msg{font-size:12px;padding:9px 11px;border-radius:8px;margin-bottom:10px}
     .err{background:#fef3f2;color:#b42318}.ok{background:#ecfdf3;color:#027a48}
     .muted{color:#98a2b3}
+    .filter-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px}
+    .filter-tabs a{font-size:11px;padding:5px 9px;border:1px solid #e5e7eb;border-radius:999px;color:#344054;text-decoration:none;background:#fff}
+    .filter-tabs a.on{background:#101828;color:#fff;border-color:#101828}
+    .filter-tabs a span{opacity:.75;margin-left:2px}
     input,select{height:34px;border:1px solid #d0d5dd;border-radius:8px;padding:0 9px;font:inherit;font-size:11px;box-sizing:border-box}
     input[type=file]{height:auto;padding:9px;width:100%}
     button{height:34px;border:0;border-radius:8px;background:#111827;color:#fff;padding:0 14px;font:inherit;cursor:pointer}
@@ -95,6 +99,12 @@
     <form id="bulkMineForm" method="post" th:action="@{/upload/batches/bulk-revoke}" style="display:none">
       <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
     </form>
+    <div class="filter-tabs">
+      <a th:href="@{/upload}" th:classappend="${statusFilter == 'all'} ? 'on' : ''">全部 <span th:text="${allCount}">0</span></a>
+      <a th:href="@{/upload(status='approved')}" th:classappend="${statusFilter == 'approved'} ? 'on' : ''">已入库 <span th:text="${approvedCount}">0</span></a>
+      <a th:href="@{/upload(status='revoked')}" th:classappend="${statusFilter == 'revoked'} ? 'on' : ''">已撤销 <span th:text="${revokedCount}">0</span></a>
+      <a th:href="@{/upload(status='failed')}" th:classappend="${statusFilter == 'failed'} ? 'on' : ''">失败 <span th:text="${failedCount}">0</span></a>
+    </div>
     <table>
       <thead><tr><th style="width:28px"></th><th>批次</th><th>店铺</th><th>月份</th><th>状态</th><th>解析/入库/重复</th><th>原因</th><th>提交时间</th><th>操作</th></tr></thead>
       <tbody>
@@ -122,7 +132,7 @@
           </form>
         </td>
       </tr>
-      <tr th:if="${#lists.isEmpty(mine)}"><td colspan="9" class="muted">还没有上传记录</td></tr>
+      <tr th:if="${#lists.isEmpty(mine)}"><td colspan="9" class="muted" th:text="${statusFilter == 'all'} ? '还没有上传记录' : '当前筛选下没有批次'"></td></tr>
       </tbody>
     </table>
   </div>

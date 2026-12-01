@@ -69,24 +69,42 @@ public class UploadController {
     }
 
     @GetMapping("/upload")
-    public String page(Model model, java.security.Principal principal) {
-        List<UploadBatch> mine = batches.findByUploader_UsernameOrderByCreatedAtDesc(principal.getName());
+    public String page(Model model, java.security.Principal principal,
+                       @RequestParam(defaultValue = "all") String status) {
+        List<UploadBatch> allMine = batches.findByUploader_UsernameOrderByCreatedAtDesc(principal.getName());
+        String filter = switch (status == null ? "all" : status) {
+            case "approved", "revoked", "failed" -> status;
+            default -> "all";
+        };
+        long approvedCount = allMine.stream().filter(b -> b.getStatus() == BatchStatus.APPROVED).count();
+        long revokedCount = allMine.stream().filter(b -> b.getStatus() == BatchStatus.REVOKED).count();
+        long failedCount = allMine.stream()
+                .filter(b -> b.getStatus() == BatchStatus.REJECTED || b.getStatus() == BatchStatus.CONFLICT)
+                .count();
+        List<UploadBatch> mine = allMine.stream().filter(b -> switch (filter) {
+            case "approved" -> b.getStatus() == BatchStatus.APPROVED;
+            case "revoked" -> b.getStatus() == BatchStatus.REVOKED;
+            case "failed" -> b.getStatus() == BatchStatus.REJECTED || b.getStatus() == BatchStatus.CONFLICT;
+            default -> true;
+        }).toList();
         model.addAttribute("stores", stores.findByActiveTrueOrderByNameAsc());
         model.addAttribute("months", months());
         model.addAttribute("mine", mine);
+        model.addAttribute("statusFilter", filter);
+        model.addAttribute("allCount", allMine.size());
+        model.addAttribute("approvedCount", approvedCount);
+        model.addAttribute("revokedCount", revokedCount);
+        model.addAttribute("failedCount", failedCount);
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
-        java.util.Set<Long> revocable = mine.stream()
+        java.util.Set<Long> revocable = allMine.stream()
                 .filter(b -> b.getStatus() == BatchStatus.APPROVED)
                 .filter(b -> b.getCreatedAt().atZone(java.time.ZoneId.of("Asia/Shanghai"))
                         .toLocalDate().equals(today))
                 .map(UploadBatch::getId)
                 .collect(java.util.stream.Collectors.toSet());
         model.addAttribute("revocable", revocable);
-        model.addAttribute("failedCount", mine.stream()
-                .filter(b -> b.getStatus() == BatchStatus.REJECTED || b.getStatus() == BatchStatus.CONFLICT)
-                .count());
         model.addAttribute("latest", mine.isEmpty() ? null : mine.get(0));
-        model.addAttribute("failedReason", mine.stream()
+        model.addAttribute("failedReason", allMine.stream()
                 .filter(b -> b.getStatus() == BatchStatus.REJECTED || b.getStatus() == BatchStatus.CONFLICT)
                 .map(UploadBatch::getRejectReason).filter(x -> x != null && !x.isBlank())
                 .findFirst().orElse(""));

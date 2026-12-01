@@ -1,7 +1,7 @@
 # 多店账务统计平台 · Multi-store Ledger
 
 > 一个面向多店铺电商公司的账务数据平台：**批量导入 → 批次可追溯 → 看板下钻 → AI 问数**。
-> 服务 131 家店铺、16 个员工工号，约 **356 万条**账务流水。
+> 服务 131 家店铺、16 个员工工号（设计容量 20 名员工），约 **356 万条**账务流水。
 
 ![老板看板-流水下钻](docs/images/drilldown-ui.png)
 
@@ -73,15 +73,15 @@
 | 流水条数 | **3,562,840**（2026-11-30 本机实测） | `SELECT count(*) FROM flows;` |
 | 覆盖月份 | **10**（2026-01 ~ 2026-10） | `SELECT count(DISTINCT biz_month) FROM flows;` |
 | 员工工号 | **16**（工号 1–16） | `DataInitializer.EMPLOYEE_IDS` |
-| 测试 | **14 个**（解析 6 / 并发 1 / 越权 2 / 授权 5） | `cd ledger-java && mvn test` |
+| 测试 | **17 个**（解析 6 / 并发 1 / 越权 2 / 授权 5 + 其他） | `cd ledger-java && mvn test` |
 | 评测基准 | 131 店 × 100 题 + 51 条红队 | `python bench/run_bench.py --help` |
 
-> **口径提醒**：仓库里其他文档出现过 3,585,068（2026-11-26 快照）和"6.2GB"这类数字，
-> 面试口述时统一说 **"131 店 / 约 356 万条流水"** 最稳；数据库体积说"约 7GB 数据目录"。
+> **口径提醒**：仓库里其他文档出现过 3,585,068（2026-11-26 快照）和“6.2GB”这类数字，
+> 对外统一说 **“131 店 / 约 356 万条流水”**；数据库体积说“约 7GB 数据目录”。
 
 ---
 
-## 四、关键设计（面试主要讲这五条）
+## 四、关键设计
 
 ### 1. 一个 ZIP 对应一个店铺，月份以数据行为准
 
@@ -111,6 +111,8 @@ APPROVED → REVOKED / REPLACED
 
 撤销不是改个状态：删该批次流水 → 删源文件 → 刷新月度汇总 → 清看板缓存 → 写审计日志。
 员工只能撤回**自己当天**的已通过批次，管理员可撤销任意批次。源文件删除放在 `afterCommit`，避免"事务回滚了文件却没了"。
+
+“我的上传”支持 **全部 / 已入库 / 已撤销 / 失败** 四种状态筛选：撤销后的批次仍保留审计记录，但默认可以和当前有效数据分开查看。
 
 ### 4. 覆盖整月只允许覆盖自己的批次（安全修复）
 
@@ -157,7 +159,7 @@ cd ledger-java && mvn test
 
 ```bash
 cd ledger-java && mvn test
-# Tests run: 14, Failures: 0, Errors: 0
+# Tests run: 17, Failures: 0, Errors: 0
 ```
 
 | 测试类 | 覆盖 |
@@ -212,6 +214,5 @@ CI 见 [.github/workflows/ci.yml](.github/workflows/ci.yml)：Python 评测（sm
 | [docs/p1_fixes.md](docs/p1_fixes.md) | 单 L2 源、CI、最新月契约、坏情况测试、标注脚手架 |
 | [docs/backup_restore_drill.md](docs/backup_restore_drill.md) | 备份恢复演练 |
 | [docs/monitoring.md](docs/monitoring.md) | 健康检查、错误率、LLM 失败率 |
-| [docs/00-早期设计方案.md](docs/00-早期设计方案.md) | 归档：早期方案稿（数字已过期，勿引用） |
 | [bench/README.md](bench/README.md) | 评测基准与红队 |
 | [ledger-java/README.md](ledger-java/README.md) | 后端实现细节与运维 |
